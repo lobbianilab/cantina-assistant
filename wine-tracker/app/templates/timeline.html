@@ -9,12 +9,12 @@
 <script>
 (function(){var p={{ user_prefs | tojson }};var any=false;for(var k in p){any=true;try{localStorage.setItem(k,p[k])}catch(e){}}window._serverPrefsEmpty=!any;var n=localStorage.getItem('wine-theme-name')||'noir';if(n&&n!=='classic')document.documentElement.setAttribute('data-theme',n);var s=localStorage.getItem('wine-theme')||'system';var e=s==='system'?(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'):s;if(e==='light')document.documentElement.classList.add('light');})();
 </script>
-<title>{{ t.timeline }} - Wine Tracker</title>
+<title>{{ t.timeline }} - Cantina Assistant</title>
 </head>
 <body{% if ingress %} class="embedded"{% endif %}>
 
 <header>
-  <a class="nav-brand" href="{{ ingress }}/"><img src="{{ ingress }}/static/logo.png" alt="Wine Tracker" class="nav-logo"></a>
+  <a class="nav-brand" href="{{ ingress }}/"><img src="{{ ingress }}/static/logo.png" alt="Cantina Assistant" class="nav-logo"></a>
   <nav class="nav-links">
     <a class="nav-link" href="{{ ingress }}/">{{ t.nav_cellar }}</a>
     {% if ai_enabled %}<a class="nav-link" href="{{ ingress }}/chat">{{ t.chat_title }}</a>{% endif %}

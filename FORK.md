@@ -1,0 +1,30 @@
+# Cantina Assistant
+
+Fork di [ha-wine-tracker](https://github.com/xenofex7/ha-wine-tracker) di xenofex7, licenza MIT (vedi `LICENSE`).
+
+## Differenze dall'originale
+
+- [PR 45](https://github.com/xenofex7/ha-wine-tracker/pull/45): più foto per vino, con tipo e copertina.
+- [PR 46](https://github.com/xenofex7/ha-wine-tracker/pull/46): l'import non confonde più le annate dello stesso vino.
+- Nome, slug (`cantina_assistant`), porta (5052) e cartella dati (`/share/cantina-assistant`) propri, per convivere con l'originale in Home Assistant. I dati si portano di qua con export e import.
+
+`wine-tracker-dev/` è rimasta quella dell'originale: non contiene queste modifiche.
+
+## Prendere gli aggiornamenti dell'originale
+
+    git fetch upstream
+    git merge upstream/main
+
+Le funzioni da proporre all'originale partono da un branch su `upstream/main`, non da `main`, che contiene il nome del fork.
+
+## Stato: solo locale (deciso il 24 dicembre 2026)
+
+Questo fork non è su GitHub. Se il progetto originale va avanti e accetta le PR, potrebbe non servire.
+
+Se si decide di mantenerlo:
+
+1. Fare il fork vero su GitHub dal repository ufficiale.
+2. Unire questo `main` in quello del nuovo fork. La storia è in comune, quindi è un merge normale.
+3. Aggiornare `url` in `repository.yaml` e `wine-tracker/config.yaml`.
+
+Attenzione: GitHub ammette un solo fork dello stesso progetto per account, e `lobbianilab/ha-wine-tracker` esiste già perché ospita le PR 45 e 46. Si può riusare quello, rinominandolo, oppure farne uno sotto un'organizzazione. Non cancellarlo finché le PR sono aperte.

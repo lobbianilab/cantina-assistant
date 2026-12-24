@@ -9,13 +9,13 @@
 <script>
 (function(){var n=localStorage.getItem('wine-theme-name')||'noir';if(n&&n!=='classic')document.documentElement.setAttribute('data-theme',n);var s=localStorage.getItem('wine-theme')||'system';var e=s==='system'?(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'):s;if(e==='light')document.documentElement.classList.add('light');})();
 </script>
-<title>Wine Tracker - Login</title>
+<title>Cantina Assistant - Login</title>
 </head>
 <body>
 <div class="login-page">
   <div class="login-card">
-    <img src="{{ url_for('static', filename='logo.png') }}" alt="Wine Tracker" class="login-logo">
-    <div class="login-title">Wine Tracker</div>
+    <img src="{{ url_for('static', filename='logo.png') }}" alt="Cantina Assistant" class="login-logo">
+    <div class="login-title">Cantina Assistant</div>
 
     {% if error %}
     <div class="login-error">

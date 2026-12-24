@@ -1427,7 +1427,7 @@ class TestAuth:
         client = auth_client(self.USERS)
         resp = client.get("/login")
         assert resp.status_code == 200
-        assert b"Wine Tracker" in resp.data
+        assert b"Cantina Assistant" in resp.data
         assert b"username" in resp.data
 
     def test_login_page_uses_translations(self, auth_client):

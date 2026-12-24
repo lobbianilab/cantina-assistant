@@ -9,12 +9,12 @@
 <script>
 (function(){var p={{ user_prefs | tojson }};var any=false;for(var k in p){any=true;try{localStorage.setItem(k,p[k])}catch(e){}}window._serverPrefsEmpty=!any;var n=localStorage.getItem('wine-theme-name')||'noir';if(n&&n!=='classic')document.documentElement.setAttribute('data-theme',n);var s=localStorage.getItem('wine-theme')||'system';var e=s==='system'?(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'):s;if(e==='light')document.documentElement.classList.add('light');})();
 </script>
-<title>Wine Tracker</title>
+<title>Cantina Assistant</title>
 </head>
 <body{% if ingress %} class="embedded"{% endif %}>
 
 <header>
-  <a class="nav-brand" href="{{ ingress }}/"><img src="{{ ingress }}/static/logo.png" alt="Wine Tracker" class="nav-logo"></a>
+  <a class="nav-brand" href="{{ ingress }}/"><img src="{{ ingress }}/static/logo.png" alt="Cantina Assistant" class="nav-logo"></a>
   <nav class="nav-links">
     <a class="nav-link active" href="{{ ingress }}/">{{ t.nav_cellar }}</a>
     {% if ai_enabled %}<a class="nav-link" href="{{ ingress }}/chat">{{ t.chat_title }}</a>{% endif %}
@@ -92,7 +92,7 @@
 <div class="grid view-cards" id="wineGrid">
   {% if not wines %}
   <div class="empty-state" style="grid-column: 1/-1">
-    <div><img src="{{ ingress }}/static/logo.png" alt="Wine Tracker" class="empty-state-logo"></div>
+    <div><img src="{{ ingress }}/static/logo.png" alt="Cantina Assistant" class="empty-state-logo"></div>
     <p>{{ t.empty_no_wines }}<br>{{ t.empty_add_first }}</p>
   </div>
   {% endif %}
@@ -1306,7 +1306,7 @@ document.getElementById('deleteForm').addEventListener('submit', function(e) {
     // Show empty state if no cards left
     var grid = document.querySelector('.grid');
     if (!grid.querySelector('.card')) {
-      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div><img src="' + INGRESS + '/static/logo.png" alt="Wine Tracker" class="empty-state-logo"></div><p>' + T.empty_no_wines + '<br>' + T.empty_add_first + '</p></div>';
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div><img src="' + INGRESS + '/static/logo.png" alt="Cantina Assistant" class="empty-state-logo"></div><p>' + T.empty_no_wines + '<br>' + T.empty_add_first + '</p></div>';
     }
     if (data.restorable) {
       showUndoToast(T.toast_wine_deleted, function() {
