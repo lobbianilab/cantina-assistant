@@ -55,6 +55,7 @@ WINE_COLUMNS = [
     "producer",
     "alcohol_pct",
     "images",
+    "vintage_group",
 ]
 
 # A subset of columns presented in the CSV for readability. The JSON
@@ -143,6 +144,7 @@ def _build_readme(manifest: dict) -> str:
 | `image` | string | Filename of the cover photo (file lives in `images/`) |
 | `images` | string | JSON list of all photos with `file`, `kind` (`bottle`, `front`, `back` or `generic`) and `cover` if picked by hand |
 | `vivino_id` | integer | Vivino wine ID (used for deduplication on import) |
+| `vintage_group` | string | Same value on wines linked as vintages of one wine; starts with `!` if the wine is kept separate |
 | `maturity_data` | string | JSON blob with maturity curve data |
 | `taste_profile` | string | JSON blob with taste radar data |
 | `food_pairings` | string | JSON blob with food pairing suggestions |
@@ -336,6 +338,8 @@ def _normalize_wine(w: dict) -> dict:
         out.update(image_columns(limit_images(load_images(out))))
     else:
         out["images"] = None
+    group = out.get("vintage_group")
+    out["vintage_group"] = str(group)[:64] if group else None
     # Required column
     out["name"] = (out.get("name") or "").strip()
     return out
@@ -545,6 +549,11 @@ def apply_import(parsed: dict, matches: list[dict], db, upload_dir: str,
                 wine = _keep_existing_photos(wine, db.execute(
                     "SELECT image, images FROM wines WHERE id=?", (match["existing_id"],)
                 ).fetchone())
+            if not wine.get("vintage_group"):
+                # CSV files and older backups know nothing about linked vintages
+                wine = {**wine, "vintage_group": db.execute(
+                    "SELECT vintage_group FROM wines WHERE id=?", (match["existing_id"],)
+                ).fetchone()[0]}
             db.execute(
                 f"UPDATE wines SET {update_sets} WHERE id=?",
                 [wine.get(c) for c in insert_cols] + [match["existing_id"]],

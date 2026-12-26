@@ -19,6 +19,7 @@ from wine_images import (
     ALLOWED_EXT, COVER_PRECEDENCE, MAX_IMAGES, clean_images, cover_image,
     image_columns, label_file, load_images, safe_upload_ref,
 )
+import vintages
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -694,6 +695,7 @@ def init_db():
             "location":       "TEXT",
             "grape":          "TEXT",
             "vivino_id":      "INTEGER",
+            "vintage_group":  "TEXT",
             "bottle_format":  "REAL DEFAULT 0.75",
             "maturity_data":  "TEXT",
             "taste_profile":  "TEXT",
@@ -827,6 +829,7 @@ def wine_json(wine_id):
                 d[key] = None
     d["cover_kind"] = cover_kind(d)
     d["images"] = load_images(d)
+    d["vintages"] = vintages.vintages_of(db, wine_id)
     return d
 
 
@@ -1031,6 +1034,7 @@ def index():
     return render_template(
         "index.html",
         wines=wines,
+        vintage_groups=vintages.load_groups(db),
         used_types=used_types,
         query=q,
         active_type=t,
@@ -1204,6 +1208,8 @@ def duplicate(wine_id):
         "bottle_format": wine["bottle_format"] if wine["bottle_format"] is not None else 0.75,
     })
     new_id = insert_wine(db, values)
+    if not wine["vintage_group"]:
+        vintages.link(db, [wine_id, new_id])
     db.commit()
     log_timeline(db, new_id, "added", dup_qty)
     db.commit()
@@ -2782,7 +2788,7 @@ def api_ai_settings_models():
 
 PREF_KEYS = {
     "wine-theme", "wine-theme-name", "wineViewMode", "wineTableSortCol",
-    "wineTableSortAsc", "wine-show-empty", "wine-advanced-filter-default",
+    "wineTableSortAsc", "wine-show-empty", "wine-group-vintages", "wine-advanced-filter-default",
     "chatEditWines", "chatRecording",
 }
 
@@ -3601,6 +3607,33 @@ def api_get_wine(wine_id):
     if not wine:
         return jsonify({"ok": False, "error": "not found"}), 404
     return jsonify({"ok": True, "wine": wine_json(wine_id)})
+
+
+@app.route("/api/vintages")
+def api_vintage_groups():
+    """Group ID of every wine that has other vintages."""
+    return jsonify(ok=True, groups=vintages.load_groups(get_db()))
+
+
+@app.route("/api/wine/<int:wine_id>/vintages", methods=["GET", "POST", "DELETE"])
+def api_wine_vintages(wine_id):
+    """GET lists wines to link, POST links one as another vintage, DELETE unlinks the wine."""
+    db = get_db()
+    ids = [wine_id]
+    if request.method == "POST":
+        ids.append((request.get_json(silent=True) or {}).get("other_id"))
+    if not all(type(i) is int and db.execute("SELECT 1 FROM wines WHERE id=?", (i,)).fetchone() for i in ids):
+        return jsonify(ok=False, error="not_found"), 404
+    if request.method == "GET":
+        return jsonify(ok=True, candidates=vintages.link_candidates(db, wine_id))
+    if request.method == "DELETE":
+        vintages.unlink(db, wine_id)
+    else:
+        if ids[0] == ids[1]:
+            return jsonify(ok=False, error="same_wine"), 400
+        vintages.link(db, ids)
+    db.commit()
+    return jsonify(ok=True, wine=wine_json(wine_id), groups=vintages.load_groups(db))
 
 
 @app.route("/api/summary")
