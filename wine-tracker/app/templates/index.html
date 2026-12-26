@@ -6,6 +6,7 @@
 <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
 <link rel="stylesheet" href="{{ ingress }}/static/lucide.css">
 <link rel="stylesheet" href="{{ ingress }}/static/style.css">
+<link rel="stylesheet" href="{{ ingress }}/static/cellar.css">
 <script>
 (function(){var p={{ user_prefs | tojson }};var any=false;for(var k in p){any=true;try{localStorage.setItem(k,p[k])}catch(e){}}window._serverPrefsEmpty=!any;var n=localStorage.getItem('wine-theme-name')||'noir';if(n&&n!=='classic')document.documentElement.setAttribute('data-theme',n);var s=localStorage.getItem('wine-theme')||'system';var e=s==='system'?(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'):s;if(e==='light')document.documentElement.classList.add('light');})();
 </script>
@@ -17,6 +18,7 @@
   <a class="nav-brand" href="{{ ingress }}/"><img src="{{ ingress }}/static/logo.png" alt="Cantina Assistant" class="nav-logo"></a>
   <nav class="nav-links">
     <a class="nav-link active" href="{{ ingress }}/">{{ t.nav_cellar }}</a>
+    {% if cellar_mapped %}<a class="nav-link" href="{{ ingress }}/cellar">{{ t.nav_map }}</a>{% endif %}
     {% if ai_enabled %}<a class="nav-link" href="{{ ingress }}/chat">{{ t.chat_title }}</a>{% endif %}
     <a class="nav-link" href="{{ ingress }}/timeline">{{ t.timeline }}</a>
     <a class="nav-link" href="{{ ingress }}/stats">{{ t.stats_title }}</a>
@@ -24,6 +26,7 @@
   <button class="nav-hamburger" onclick="toggleNavMenu(event)" aria-label="Menu"><i class="lucide lucide-menu"></i></button>
   <div class="nav-menu" id="navMenu">
     <a href="{{ ingress }}/" class="nav-menu-item active">{{ t.nav_cellar }}</a>
+    {% if cellar_mapped %}<a href="{{ ingress }}/cellar" class="nav-menu-item">{{ t.nav_map }}</a>{% endif %}
     {% if ai_enabled %}<a href="{{ ingress }}/chat" class="nav-menu-item">{{ t.chat_title }}</a>{% endif %}
     <a href="{{ ingress }}/timeline" class="nav-menu-item">{{ t.timeline }}</a>
     <a href="{{ ingress }}/stats" class="nav-menu-item">{{ t.stats_title }}</a>
@@ -1615,11 +1618,17 @@ initImageShimmer();
 </script>
 <script src="{{ ingress }}/static/filter-advanced.js"></script>
 {% if not auth_readonly %}<button class="fab" onclick="openWineModal()" title="{{ t.btn_add_wine }}"><i class="lucide lucide-plus"></i></button>{% endif %}
+{% set camera_menu = true %}{% include '_camera_menu.html' %}
 
 <nav class="bottom-tab-bar">
   <a class="tab-item active" href="{{ ingress }}/">
     <i class="lucide lucide-bottle-wine"></i><span>{{ t.nav_cellar }}</span>
   </a>
+  {% if cellar_mapped %}
+  <a class="tab-item" href="{{ ingress }}/cellar">
+    <i class="lucide lucide-grid-3x3"></i><span>{{ t.nav_map }}</span>
+  </a>
+  {% endif %}
   {% if ai_enabled %}
   <a class="tab-item" href="{{ ingress }}/chat">
     <i class="lucide lucide-message-circle"></i><span>{{ t.chat_title }}</span>

@@ -1,0 +1,263 @@
+/* ============================================================================
+   Cellar map: camera button with quick photo actions, scan dialog, map page.
+   Uses the tokens and component recipes of style.css (see DESIGN.md).
+   ============================================================================ */
+
+/* ── Camera button: a smaller secondary FAB above the add button ───────────── */
+.fab-camera {
+  width: 44px; height: 44px; font-size: 1.25rem;
+  right: calc(1.5rem + 6px);
+  bottom: calc(1.5rem + 56px + .75rem);
+  background: var(--surface); color: var(--accent);
+  border: 1px solid var(--border);
+}
+@media (hover: hover) {
+  .fab-camera:hover { background: var(--surface); border-color: var(--accent); }
+}
+.fab-camera[aria-expanded="true"] { border-color: var(--accent); }
+@media (max-width: 600px) {
+  .fab-camera {
+    right: calc(1rem + 6px);
+    bottom: calc(1rem + 56px + env(safe-area-inset-bottom, 20px) + 56px + .75rem);
+  }
+  body.embedded .fab-camera { bottom: calc(1rem + 56px + 56px + .75rem); }
+}
+
+/* ── Camera menu (popover recipe) ──────────────────────────────────────────── */
+.camera-menu {
+  position: fixed; z-index: 150;
+  right: 1.5rem;
+  bottom: calc(1.5rem + 56px + .75rem + 44px + .5rem);
+  display: flex; flex-direction: column;
+  min-width: 260px; max-width: calc(100vw - 2rem);
+  padding: .3rem;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
+}
+.camera-menu[hidden] { display: none; }
+@media (max-width: 600px) {
+  .camera-menu {
+    right: 1rem;
+    bottom: calc(1rem + 56px + env(safe-area-inset-bottom, 20px) + 56px + .75rem + 44px + .5rem);
+  }
+  body.embedded .camera-menu { bottom: calc(1rem + 56px + 56px + .75rem + 44px + .5rem); }
+}
+.camera-menu-item {
+  display: flex; align-items: center; gap: .75rem;
+  padding: .6rem .8rem; border-radius: 6px;
+  background: none; border: none; cursor: pointer;
+  color: var(--text); text-align: left; text-decoration: none;
+  transition: background .15s;
+}
+.camera-menu-item .lucide { font-size: 1.25rem; color: var(--accent); }
+.camera-menu-label { display: block; font-size: .9rem; font-weight: 600; }
+.camera-menu-hint { display: block; font-size: .75rem; color: var(--muted); }
+@media (hover: hover) {
+  .camera-menu-item:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+}
+.camera-menu-item:active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+/* ── Scan dialog ───────────────────────────────────────────────────────────── */
+#scanModal .modal, #slotModal .modal, #unitModal .modal { max-width: 480px; }
+.scan-hint { margin: 0; font-size: .85rem; color: var(--muted); }
+.scan-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+.scan-photo {
+  position: relative; aspect-ratio: 1; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--bg);
+}
+.scan-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scan-photo-remove {
+  position: absolute; top: 2px; right: 2px;
+  width: 30px; height: 30px; border: none; border-radius: 50%;
+  background: var(--overlay-soft); color: #fff; font-size: 1rem; line-height: 1;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.scan-photo-add {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  border: 1px dashed var(--border); border-radius: 6px;
+  background: none; color: var(--muted); font-size: 1.5rem; cursor: pointer;
+  transition: border-color .2s, color .2s;
+}
+@media (hover: hover) {
+  .scan-photo-add:hover { border-color: var(--accent); color: var(--accent); }
+}
+.scan-status { display: flex; align-items: center; gap: .75rem; font-size: .9rem; color: var(--muted); }
+.scan-status[hidden] { display: none; }
+.scan-status .ai-spinner { margin: 0; flex-shrink: 0; }
+
+/* ── Map page ──────────────────────────────────────────────────────────────── */
+.cellar-toolbar { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+.cellar-toolbar .search-wrap { flex: 1; width: auto; height: 38px; }
+.cellar-toolbar .search-wrap input { font-size: .9rem; }
+.cellar-add {
+  width: 38px; height: 38px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px;
+  font-size: 1.1rem; cursor: pointer; transition: border-color .2s, background .2s;
+}
+@media (hover: hover) {
+  .cellar-add:hover { border-color: var(--accent); background: var(--surface); }
+}
+
+.cellar-focus {
+  position: sticky; top: calc(56px + .5rem); z-index: 2;
+  display: flex; align-items: center; gap: .5rem;
+  margin-bottom: 1rem; padding: .35rem .4rem .35rem .75rem;
+  background: var(--surface); border: 1px solid var(--accent); border-radius: 8px;
+  font-size: .85rem;
+}
+.cellar-focus[hidden] { display: none; }
+.cellar-focus-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cellar-focus-count { color: var(--muted); flex-shrink: 0; }
+.cellar-focus .btn-cancel { flex: none; padding: .35rem .75rem; font-size: .85rem; }
+
+.cellar-units { display: flex; flex-direction: column; gap: 1rem; padding-bottom: 5rem; }
+.cellar-unit {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: .75rem 1rem 1rem;
+  scroll-margin-top: calc(56px + 4rem);
+  transition: border-color .4s;
+}
+.cellar-unit.is-new { border-color: var(--accent); }
+.cellar-unit-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+.cellar-unit-title { flex: 1; min-width: 0; }
+.cellar-unit-title h2 {
+  margin: 0; font-size: 1rem; font-weight: 700;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cellar-unit-title p { margin: .1rem 0 0; font-size: .8rem; color: var(--muted); }
+.cellar-unit-photo {
+  width: 38px; height: 38px; flex-shrink: 0; padding: 0; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--bg); cursor: pointer;
+}
+.cellar-unit-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* ── Rack: rows of round bottle positions ──────────────────────────────────── */
+.rack {
+  display: flex; flex-direction: column; align-items: center; gap: .35rem;
+  overflow-x: auto; padding: 4px; margin: -4px;
+}
+.rack-row {
+  display: grid; gap: .3rem;
+  grid-template-columns: repeat(var(--cols), minmax(28px, 44px));
+  width: fit-content; max-width: 100%; box-sizing: border-box;
+  padding: .35rem; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px;
+}
+.slot {
+  position: relative; aspect-ratio: 1; width: 100%; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid transparent; border-radius: 50%;
+  background: transparent; color: var(--muted);
+  font-size: .65rem; font-weight: 700; line-height: 1; letter-spacing: .02em;
+  cursor: pointer; transition: transform .2s, opacity .2s, box-shadow .2s;
+}
+.slot.is-empty { border: 1.5px dashed var(--muted); opacity: .55; }
+.slot.is-unknown { background: var(--empty); border-color: var(--muted); }
+.slot.is-linked, .slot.is-guess {
+  background: var(--slot); color: var(--slot-ink);
+  border-color: color-mix(in srgb, var(--slot) 55%, var(--text));
+}
+.slot.is-guess { border-style: dashed; border-color: var(--text); }
+.slot.is-guess::after {
+  content: "?"; position: absolute; top: -5px; right: -5px;
+  width: 15px; height: 15px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--muted); font-size: .65rem;
+}
+.slot:active { transform: scale(.92); }
+
+.cellar-units.is-filtering .slot { opacity: .2; }
+.cellar-units.is-filtering .slot.is-hit,
+.slot.is-source {
+  opacity: 1; transform: scale(1.06);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+/* ── Legend below a rack: the wines in it ──────────────────────────────────── */
+.rack-legend { list-style: none; margin: .75rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.legend-item, .wine-pick-item {
+  display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 38px;
+  padding: .3rem .4rem; border: none; border-radius: 6px;
+  background: none; color: var(--text); font-size: .85rem; text-align: left;
+  cursor: pointer; transition: background .15s;
+}
+@media (hover: hover) {
+  .legend-item:hover, .wine-pick-item:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+}
+.legend-item.is-active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.legend-dot {
+  width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--slot, var(--empty)); color: var(--slot-ink, var(--muted));
+  border: 2px solid color-mix(in srgb, var(--slot, var(--muted)) 55%, var(--text));
+  font-size: .65rem; font-weight: 700; line-height: 1;
+}
+.legend-dot.is-unknown { border-color: var(--muted); }
+.legend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend-name small { margin-left: .35rem; font-size: .8rem; color: var(--muted); }
+.legend-count { flex-shrink: 0; font-size: .8rem; color: var(--muted); }
+
+/* ── Slot dialog ───────────────────────────────────────────────────────────── */
+.slot-where { margin: 0; font-size: .8rem; color: var(--muted); }
+.slot-wine { display: flex; align-items: center; gap: .75rem; }
+.slot-wine-thumb {
+  width: 44px; height: 58px; flex-shrink: 0; object-fit: cover;
+  border-radius: 4px; background: var(--bg);
+}
+.slot-wine-name { font-size: 1rem; font-weight: 700; }
+.slot-wine-meta { font-size: .8rem; color: var(--muted); }
+.slot-read { margin: 0; font-size: .8rem; color: var(--muted); }
+.slot-read b { color: var(--text); font-weight: 600; }
+.slot-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.slot-actions > button { flex: 1 1 calc(50% - .25rem); }
+.slot-actions .btn-submit { width: auto; margin-top: 0; }
+.wine-pick-list { display: flex; flex-direction: column; gap: 2px; max-height: 38vh; overflow-y: auto; }
+.wine-pick-group {
+  margin: .5rem 0 .15rem; font-size: .7rem; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--muted);
+}
+.wine-pick-empty { font-size: .85rem; color: var(--muted); padding: .5rem .4rem; }
+.slot-structure summary {
+  cursor: pointer; font-size: .8rem; font-weight: 600; color: var(--muted);
+  padding: .35rem 0; min-height: 34px; display: flex; align-items: center; gap: .35rem;
+  list-style: none;
+}
+.slot-structure summary::-webkit-details-marker { display: none; }
+.slot-structure[open] summary .lucide { transform: rotate(180deg); }
+.slot-structure .slot-actions { margin-top: .5rem; }
+
+/* ── Unit dialog ───────────────────────────────────────────────────────────── */
+.unit-form { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.unit-form label { display: flex; flex-direction: column; gap: .25rem; font-size: .8rem; color: var(--muted); }
+.unit-form .is-wide { grid-column: 1 / -1; }
+.unit-links { display: flex; flex-direction: column; gap: 2px; }
+.unit-links .legend-item .lucide { font-size: 1.1rem; color: var(--muted); width: 26px; text-align: center; }
+.unit-links .legend-item.is-danger, .unit-links .legend-item.is-danger .lucide { color: var(--danger); }
+
+/* ── Move mode ─────────────────────────────────────────────────────────────── */
+.cellar-units.is-moving .slot { cursor: copy; }
+
+/* ── Scan toast with undo ──────────────────────────────────────────────────── */
+.app-toast.cellar-toast { max-width: calc(100vw - 2rem); }
+
+/* ── Empty map ─────────────────────────────────────────────────────────────── */
+.cellar-page .empty-state h2 { margin: 0 0 .5rem; font-size: 1.1rem; font-weight: 700; color: var(--text); }
+.cellar-page .empty-state p { margin: 0 auto; max-width: 420px; font-size: .9rem; line-height: 1.5; }
+.cellar-empty-actions { display: flex; justify-content: center; gap: .75rem; margin-top: 1.5rem; flex-wrap: wrap; }
+.cellar-empty-actions button { flex: none; width: auto; margin-top: 0; padding: 0 1.2rem; height: 38px;
+                               display: inline-flex; align-items: center; gap: .5rem; }
+
+/* display rules above would otherwise win over the hidden attribute */
+.fab[hidden], .cellar-toolbar[hidden], .empty-state[hidden], .unit-form label[hidden] { display: none; }
+
+@media (max-width: 600px) {
+  .cellar-page .content { padding: .75rem; }
+  .cellar-unit { padding: .6rem .5rem .75rem; }
+  .cellar-unit-head { padding: 0 .25rem; }
+  .rack-row { gap: .25rem; padding: .25rem; }
+  .cellar-units { padding-bottom: 6rem; }
+  .cellar-focus { top: calc(56px + .25rem); }
+}

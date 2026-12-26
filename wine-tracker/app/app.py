@@ -21,6 +21,7 @@ from wine_images import (
 )
 import vintages
 import wine_regions
+import cellar_map
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -74,7 +75,7 @@ warn_missing_secret_key()
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", "/data/options.json")
 
 AI_SETTING_KEYS = {
-    "ai_provider", "chat_model", "ollama_host",
+    "ai_provider", "chat_model", "scan_model", "ollama_host",
     "anthropic_api_key", "anthropic_model",
     "openai_api_key", "openai_model",
     "openrouter_api_key", "openrouter_model",
@@ -136,6 +137,7 @@ def load_options():
         "OPENAI_COMPATIBLE_API_KEY": "openai_compatible_api_key",
         "OPENAI_COMPATIBLE_MODEL": "openai_compatible_model",
         "CHAT_MODEL": "chat_model",
+        "SCAN_MODEL": "scan_model",
     }
     for env_key, opt_key in env_map.items():
         val = os.environ.get(env_key)
@@ -293,6 +295,17 @@ def chat_opts(opts):
     if provider in ("anthropic", "openai", "openrouter", "ollama", "minimax", "mistral", "openai_compatible"):
         opts = dict(opts)
         opts[f"{provider}_model"] = chat_model
+    return opts
+
+
+def scan_opts(opts):
+    """Return opts with the provider model replaced by scan_model if set."""
+    scan_model = (opts.get("scan_model") or "").strip()
+    provider = opts.get("ai_provider", "none").strip().lower()
+    if not scan_model or provider not in AI_PROVIDERS:
+        return opts
+    opts = dict(opts)
+    opts[f"{provider}_model"] = scan_model
     return opts
 
 
@@ -493,6 +506,7 @@ def inject_globals():
         "wine_types": WINE_TYPES,
         "photo_kinds": COVER_PRECEDENCE,
         "max_photos": MAX_IMAGES,
+        "max_scan_photos": cellar_map.MAX_SCAN_PHOTOS,
     }
     # Provide form datalist values for the shared edit modal on every page
     try:
@@ -528,6 +542,13 @@ def inject_globals():
         ctx.setdefault("used_purchased_at", [])
         ctx.setdefault("used_locations", [])
         ctx.setdefault("used_producers", [])
+    try:
+        db = get_db()
+        ctx["cellar_mapped"] = db.execute("SELECT 1 FROM cellar_units LIMIT 1").fetchone() is not None
+        ctx["cellar_places_all"] = cellar_places_all(db)
+    except Exception:
+        ctx["cellar_mapped"] = False
+        ctx["cellar_places_all"] = {}
     try:
         ctx["user_prefs"] = load_user_prefs()
     except Exception:
@@ -698,6 +719,21 @@ def init_db():
             )
         """)
 
+        # ── cellar_units table (cellar map) ───────────────────────────────
+        # layout holds the rows of bottle positions as JSON, see cellar_map.py
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS cellar_units (
+                id       INTEGER PRIMARY KEY AUTOINCREMENT,
+                name     TEXT NOT NULL,
+                kind     TEXT NOT NULL DEFAULT 'rack',
+                position INTEGER NOT NULL DEFAULT 0,
+                photo    TEXT,
+                layout   TEXT NOT NULL,
+                created  TEXT NOT NULL,
+                updated  TEXT NOT NULL
+            )
+        """)
+
         # ── app_settings table (in-app AI settings) ───────────────────────
         db.execute("""
             CREATE TABLE IF NOT EXISTS app_settings (
@@ -733,6 +769,7 @@ def wine_json(wine_id):
     d["cover_kind"] = cover_kind(d)
     d["images"] = load_images(d)
     d["vintages"] = vintages.vintages_of(db, wine_id)
+    d["cellar_places"] = cellar_places(db, wine_id)
     return d
 
 
@@ -819,9 +856,11 @@ def save_image(file):
 
 
 def uploads_in_use(db):
-    """Upload files referenced by wines and chat messages."""
+    """Upload files referenced by wines, chat messages and the cellar map."""
     files = {r["image_path"] for r in db.execute(
         "SELECT image_path FROM chat_messages WHERE image_path IS NOT NULL")}
+    files.update(r["photo"] for r in db.execute(
+        "SELECT photo FROM cellar_units WHERE photo IS NOT NULL"))
     for wine in db.execute("SELECT image, images FROM wines"):
         files.update(i["file"] for i in load_images(wine))
     return files
@@ -1695,16 +1734,30 @@ _AI_PROVIDERS = {"anthropic", "ollama", *_AI_OPENAI_COMPAT}
 _AI_MAX_OUTPUT_TOKENS = 4096
 
 
+def _image_pairs(image_b64, media_type):
+    """Images of a request as (base64, media type) pairs.
+
+    Accepts one base64 string with its media type, or a list of such pairs.
+    """
+    if not image_b64:
+        return []
+    if isinstance(image_b64, str):
+        return [(image_b64, media_type)]
+    return [pair for pair in image_b64 if pair and pair[0]]
+
+
 def _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type):
     """Call the Anthropic API with chat-shaped messages and an optional image."""
     import anthropic
     api_key = opts.get("anthropic_api_key", "").strip()
     model = opts.get("anthropic_model", "claude-opus-4-8").strip() or "claude-opus-4-8"
     client = anthropic.Anthropic(api_key=api_key)
-    if image_b64 and messages and messages[-1]["role"] == "user":
+    images = _image_pairs(image_b64, media_type)
+    if images and messages and messages[-1]["role"] == "user":
         last = messages[-1]
         messages = messages[:-1] + [{"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}},
+            *({"type": "image", "source": {"type": "base64", "media_type": kind, "data": data}}
+              for data, kind in images),
             {"type": "text", "text": last["content"]},
         ]}]
     kwargs = {"model": model, "max_tokens": _AI_MAX_OUTPUT_TOKENS, "messages": messages}
@@ -1719,9 +1772,11 @@ def _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type):
     import requests as req
     host = opts.get("ollama_host", "http://localhost:11434").strip().rstrip("/")
     model = opts.get("ollama_model", "llama3.2-vision").strip() or "llama3.2-vision"
-    if image_b64 and messages and messages[-1]["role"] == "user":
+    images = _image_pairs(image_b64, media_type)
+    if images and messages and messages[-1]["role"] == "user":
         last = messages[-1]
-        messages = messages[:-1] + [{"role": "user", "content": last["content"], "images": [image_b64]}]
+        messages = messages[:-1] + [{"role": "user", "content": last["content"],
+                                     "images": [data for data, _ in images]}]
     if system_prompt:
         messages = [{"role": "system", "content": system_prompt}] + messages
     response = req.post(
@@ -1733,8 +1788,14 @@ def _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type):
     return response.json()["message"]["content"]
 
 
-def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type):
-    """Call an OpenAI-compatible API, parameterized by _AI_OPENAI_COMPAT."""
+def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type, quick=False):
+    """Call an OpenAI-compatible API, parameterized by _AI_OPENAI_COMPAT.
+
+    `quick` is for plain reading tasks on OpenRouter: little reasoning, since a
+    reasoning model otherwise spends the whole token budget before answering,
+    and temperature 0 for steadier results. OpenRouter drops either parameter
+    for models that do not support it.
+    """
     from openai import OpenAI
     cfg = _AI_OPENAI_COMPAT[provider]
     api_key = opts.get(cfg["key_opt"], "").strip() or cfg.get("key_fallback", "")
@@ -1744,30 +1805,42 @@ def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, m
     else:
         base_url = cfg["base_url"]
     client = OpenAI(api_key=api_key, base_url=base_url)
-    if image_b64 and messages and messages[-1]["role"] == "user":
+    images = _image_pairs(image_b64, media_type)
+    if images and messages and messages[-1]["role"] == "user":
         last = messages[-1]
         messages = messages[:-1] + [{"role": "user", "content": [
-            {"type": "image_url", "image_url": {"url": f"data:{media_type};base64,{image_b64}"}},
+            *({"type": "image_url", "image_url": {"url": f"data:{kind};base64,{data}"}}
+              for data, kind in images),
             {"type": "text", "text": last["content"]},
         ]}]
     if system_prompt:
         messages = [{"role": "system", "content": system_prompt}] + messages
+    extra = {}
+    if quick and provider == "openrouter":
+        extra["extra_body"] = {"reasoning": {"effort": "low"}}
+        extra["temperature"] = 0
     response = client.chat.completions.create(
         model=model,
         messages=messages,
         **{cfg["token_kwarg"]: _AI_MAX_OUTPUT_TOKENS},
+        **extra,
     )
     return response.choices[0].message.content
 
 
-def _call_ai(provider, messages, system_prompt, opts, image_b64=None, media_type=None):
-    """Dispatch a chat-shaped request to the configured AI provider."""
+def _call_ai(provider, messages, system_prompt, opts, image_b64=None, media_type=None, quick=False):
+    """Dispatch a chat-shaped request to the configured AI provider.
+
+    `image_b64` is one base64 image with its `media_type`, or a list of
+    (base64, media type) pairs to send several images.
+    """
     if provider == "anthropic":
         return _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type)
     if provider == "ollama":
         return _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type)
     if provider in _AI_OPENAI_COMPAT:
-        return _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type)
+        return _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type,
+                                      quick=quick)
     raise ValueError(f"Unknown AI provider: {provider}")
 
 
@@ -2549,6 +2622,7 @@ def api_ai_settings_get():
     settings = {
         "ai_provider": opts.get("ai_provider", "none"),
         "chat_model": opts.get("chat_model", ""),
+        "scan_model": opts.get("scan_model", ""),
         "ollama_host": opts.get("ollama_host", ""),
         "openai_compatible_base_url": opts.get("openai_compatible_base_url", ""),
     }
@@ -3546,6 +3620,242 @@ def api_summary():
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
+
+# ── Cellar Map ───────────────────────────────────────────────────────────────
+# Storage units (racks, fridges, shelves, cases) as rows of bottle positions.
+# The data rules live in cellar_map.py; a photo scan fills the units with one
+# AI request, everything can also be created and corrected by hand.
+
+SCAN_LANGUAGES = {"de": "German", "en": "English", "fr": "French", "it": "Italian",
+                  "es": "Spanish", "pt": "Portuguese", "nl": "Dutch"}
+
+
+def _cellar_rows(unit):
+    """Stored layout of a unit row, an empty layout if it cannot be read."""
+    try:
+        rows = json.loads(unit["layout"])
+    except (TypeError, ValueError):
+        return []
+    return rows if isinstance(rows, list) else []
+
+
+def cellar_units_json(db):
+    """All units in display order. Bottles of deleted wines show as unidentified."""
+    wine_ids = {r[0] for r in db.execute("SELECT id FROM wines")}
+    return [{
+        "id": unit["id"], "name": unit["name"], "kind": unit["kind"], "photo": unit["photo"],
+        "rows": cellar_map.forget_missing_wines(_cellar_rows(unit), wine_ids),
+    } for unit in db.execute("SELECT * FROM cellar_units ORDER BY position, id")]
+
+
+def cellar_wines_json(db):
+    """The wines as the map shows them, keyed by id."""
+    return {w["id"]: {"name": w["name"], "year": w["year"], "type": w["type"],
+                      "producer": w["producer"], "quantity": w["quantity"] or 0, "image": w["image"]}
+            for w in db.execute("SELECT id, name, year, type, producer, quantity, image FROM wines")}
+
+
+def cellar_places_all(db):
+    """Where the map shows each wine: unit, row and position counted from 1."""
+    places = {}
+    for unit in db.execute("SELECT id, name, layout FROM cellar_units ORDER BY position, id"):
+        for r, row in enumerate(_cellar_rows(unit)):
+            for c, slot in enumerate(row):
+                if slot and slot.get("wine") is not None:
+                    places.setdefault(slot["wine"], []).append({
+                        "unit": unit["id"], "name": unit["name"], "row": r + 1, "col": c + 1,
+                        "guess": bool(slot.get("guess"))})
+    return places
+
+
+def cellar_places(db, wine_id):
+    """Where the map shows one wine."""
+    return cellar_places_all(db).get(wine_id, [])
+
+
+def _cellar_insert(db, name, kind, rows, photo=None):
+    position = db.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM cellar_units").fetchone()[0]
+    now = datetime.now().isoformat()
+    return db.execute(
+        "INSERT INTO cellar_units (name, kind, position, photo, layout, created, updated) "
+        "VALUES (?,?,?,?,?,?,?)",
+        (name, kind, position, photo, json.dumps(rows), now, now),
+    ).lastrowid
+
+
+def _cellar_unit_name(name, kind, db):
+    """The given name, or the kind with a running number."""
+    name = " ".join(str(name or "").split())[:cellar_map.MAX_NAME_LENGTH]
+    if name:
+        return name
+    count = db.execute("SELECT COUNT(*) FROM cellar_units WHERE kind=?", (kind,)).fetchone()[0]
+    return f"{T['cellar_kind_' + kind]} {count + 1}"
+
+
+def _scan_cellar_photos(opts, provider, photos, wines):
+    """Units the AI sees in the photos. An unreadable answer is asked for once more."""
+    prompt = cellar_map.build_scan_prompt(wines, len(photos), SCAN_LANGUAGES.get(LANG, "English"))
+    images = [_load_image_b64(photo) for photo in photos]
+    for attempt in (1, 2):
+        reply = _call_ai(provider, [{"role": "user", "content": prompt}], None, opts,
+                         image_b64=images, quick=True)
+        try:
+            return cellar_map.units_from_scan(cellar_map.parse_scan_reply(reply), wines, len(photos))
+        except ValueError:
+            if attempt == 2:
+                raise
+
+
+@app.route("/cellar")
+def cellar_page():
+    db = get_db()
+    return render_template("cellar.html", units=cellar_units_json(db), map_wines=cellar_wines_json(db))
+
+
+@app.route("/api/cellar")
+def api_cellar():
+    db = get_db()
+    return jsonify(ok=True, units=cellar_units_json(db), wines=cellar_wines_json(db))
+
+
+@app.route("/api/cellar/scan", methods=["POST"])
+def api_cellar_scan():
+    """Photos of the cellar -> new units, or a fresh layout for the unit `unit_id`."""
+    opts = scan_opts(load_options())
+    provider = opts.get("ai_provider", "none").strip().lower()
+    if provider == "none" or not _is_ai_configured(opts):
+        return jsonify(ok=False, error="no_api_key"), 400
+
+    db = get_db()
+    target = None
+    if request.form.get("unit_id"):
+        target = db.execute("SELECT * FROM cellar_units WHERE id=?",
+                            (request.form.get("unit_id", type=int),)).fetchone()
+        if not target:
+            return jsonify(ok=False, error="not_found"), 404
+
+    uploads = [f for f in request.files.getlist("photos") if f and f.filename]
+    photos = [name for name in map(save_image, uploads[:cellar_map.MAX_SCAN_PHOTOS]) if name]
+    if not photos:
+        return jsonify(ok=False, error="no_image"), 400
+
+    wines = [dict(w) for w in db.execute(
+        "SELECT id, name, producer, year, quantity FROM wines WHERE quantity > 0 ORDER BY name, year")]
+    try:
+        found = _scan_cellar_photos(opts, provider, photos, wines)
+    except ValueError:
+        app.logger.exception("Cellar scan: unreadable AI answer")
+        remove_unused_uploads(db, photos)
+        return jsonify(ok=False, error="parse_error"), 502
+    except Exception as e:
+        app.logger.exception("Cellar scan error: %s", e)
+        remove_unused_uploads(db, photos)
+        error = "timeout" if "timeout" in str(e).lower() else "api_error"
+        return jsonify(ok=False, error=error, message=str(e)[:300]), 502
+
+    created, updated, replaced = [], None, []
+    if target and found:
+        # The photo may show neighbours too: take the unit shaped like the known
+        # one, otherwise the fullest.
+        old_rows = _cellar_rows(target)
+        shape = [len(row) for row in old_rows]
+
+        def likeness(unit):
+            counts = cellar_map.count_slots(unit["rows"])
+            return ([len(row) for row in unit["rows"]] == shape, counts["bottles"], counts["slots"])
+
+        best = max(found, key=likeness)
+        rows = cellar_map.merge_rescan(old_rows, best["rows"])
+        replaced.append(target["photo"])
+        db.execute("UPDATE cellar_units SET layout=?, photo=?, updated=? WHERE id=?",
+                   (json.dumps(rows), photos[best["photo"]], datetime.now().isoformat(), target["id"]))
+        updated = target["id"]
+        found = [{**best, "rows": rows}]
+    elif not target:
+        for unit in found:
+            name = _cellar_unit_name(unit["name"], unit["kind"], db)
+            created.append(_cellar_insert(db, name, unit["kind"], unit["rows"], photos[unit["photo"]]))
+    db.commit()
+    remove_unused_uploads(db, [*photos, *filter(None, replaced)])
+
+    totals = {"units": len(found), "bottles": 0, "linked": 0, "guess": 0}
+    for unit in found:
+        counts = cellar_map.count_slots(unit["rows"])
+        for key in ("bottles", "linked", "guess"):
+            totals[key] += counts[key]
+    return jsonify(ok=True, units=cellar_units_json(db), wines=cellar_wines_json(db),
+                   created=created, updated=updated, found=totals)
+
+
+@app.route("/api/cellar/units", methods=["POST"])
+def api_cellar_unit_create():
+    """A unit drawn by hand: name, kind and an empty grid of rows x cols."""
+    data = request.get_json(silent=True) or {}
+    kind = data.get("kind") if data.get("kind") in cellar_map.KINDS else "rack"
+    try:
+        rows = cellar_map.empty_rows(data.get("rows", 3), data.get("cols", 6))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error="invalid"), 400
+    db = get_db()
+    unit_id = _cellar_insert(db, _cellar_unit_name(data.get("name"), kind, db), kind, rows)
+    db.commit()
+    return jsonify(ok=True, id=unit_id, units=cellar_units_json(db))
+
+
+@app.route("/api/cellar/units/<int:unit_id>", methods=["PUT", "DELETE"])
+def api_cellar_unit(unit_id):
+    db = get_db()
+    unit = db.execute("SELECT * FROM cellar_units WHERE id=?", (unit_id,)).fetchone()
+    if not unit:
+        return jsonify(ok=False, error="not_found"), 404
+
+    if request.method == "DELETE":
+        db.execute("DELETE FROM cellar_units WHERE id=?", (unit_id,))
+        db.commit()
+        remove_unused_uploads(db, filter(None, [unit["photo"]]))
+        return jsonify(ok=True, units=cellar_units_json(db))
+
+    data = request.get_json(silent=True) or {}
+    values = {}
+    if "name" in data:
+        name = " ".join(str(data["name"] or "").split())[:cellar_map.MAX_NAME_LENGTH]
+        if name:
+            values["name"] = name
+    if data.get("kind") in cellar_map.KINDS:
+        values["kind"] = data["kind"]
+    if "rows" in data:
+        wine_ids = {r[0] for r in db.execute("SELECT id FROM wines")}
+        try:
+            values["layout"] = json.dumps(cellar_map.clean_rows(data["rows"], wine_ids))
+        except ValueError:
+            return jsonify(ok=False, error="invalid"), 400
+    if values:
+        values["updated"] = datetime.now().isoformat()
+        db.execute(f"UPDATE cellar_units SET {', '.join(f'{c}=?' for c in values)} WHERE id=?",
+                   [*values.values(), unit_id])
+        db.commit()
+    return jsonify(ok=True, units=cellar_units_json(db))
+
+
+@app.route("/api/cellar/units/<int:unit_id>/move", methods=["POST"])
+def api_cellar_unit_move(unit_id):
+    """Move a unit one step up (-1) or down (1) in the display order."""
+    step = (request.get_json(silent=True) or {}).get("by")
+    if step not in (-1, 1):
+        return jsonify(ok=False, error="invalid"), 400
+    db = get_db()
+    order = [r["id"] for r in db.execute("SELECT id FROM cellar_units ORDER BY position, id")]
+    if unit_id not in order:
+        return jsonify(ok=False, error="not_found"), 404
+    index = order.index(unit_id)
+    other = index + step
+    if 0 <= other < len(order):
+        order[index], order[other] = order[other], order[index]
+        for position, moved_id in enumerate(order, start=1):
+            db.execute("UPDATE cellar_units SET position=? WHERE id=?", (position, moved_id))
+        db.commit()
+    return jsonify(ok=True, units=cellar_units_json(db))
+
 
 def cleanup_orphan_uploads(max_age_hours=24):
     """Delete upload files no wine or chat message references anymore.

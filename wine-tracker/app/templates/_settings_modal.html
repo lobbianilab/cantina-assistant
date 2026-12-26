@@ -286,6 +286,15 @@
               </div>
             </div>
           </div>
+          <div class="settings-row">
+            <div class="settings-row-label">{{ t.settings_ai_scan_model }}{{ info_tip(t.settings_ai_scan_model_hint) }}</div>
+            <div class="settings-row-control">
+              <div class="model-dd-wrap">
+                <input type="text" id="aiScanModelInput" class="ai-field" autocomplete="off">
+                <button type="button" class="model-dd-btn" id="aiScanModelDdBtn" onclick="toggleModelDd('aiScanModelInput', event)" style="display:none"><i class="lucide lucide-chevron-down"></i></button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="settings-row">

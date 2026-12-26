@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+<link rel="stylesheet" href="{{ ingress }}/static/lucide.css">
+<link rel="stylesheet" href="{{ ingress }}/static/style.css">
+<link rel="stylesheet" href="{{ ingress }}/static/cellar.css">
+<script>
+(function(){var p={{ user_prefs | tojson }};var any=false;for(var k in p){any=true;try{localStorage.setItem(k,p[k])}catch(e){}}window._serverPrefsEmpty=!any;var n=localStorage.getItem('wine-theme-name')||'noir';if(n&&n!=='classic')document.documentElement.setAttribute('data-theme',n);var s=localStorage.getItem('wine-theme')||'system';var e=s==='system'?(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'):s;if(e==='light')document.documentElement.classList.add('light');})();
+</script>
+<title>{{ t.cellar_title }} - Cantina Assistant</title>
+</head>
+<body class="cellar-page{% if ingress %} embedded{% endif %}">
+
+<header>
+  <a class="nav-brand" href="{{ ingress }}/"><img src="{{ ingress }}/static/logo.png" alt="Cantina Assistant" class="nav-logo"></a>
+  <nav class="nav-links">
+    <a class="nav-link" href="{{ ingress }}/">{{ t.nav_cellar }}</a>
+    <a class="nav-link active" href="{{ ingress }}/cellar">{{ t.nav_map }}</a>
+    {% if ai_enabled %}<a class="nav-link" href="{{ ingress }}/chat">{{ t.chat_title }}</a>{% endif %}
+    <a class="nav-link" href="{{ ingress }}/timeline">{{ t.timeline }}</a>
+    <a class="nav-link" href="{{ ingress }}/stats">{{ t.stats_title }}</a>
+  </nav>
+  <button class="nav-hamburger" onclick="toggleNavMenu(event)" aria-label="Menu"><i class="lucide lucide-menu"></i></button>
+  <div class="nav-menu" id="navMenu">
+    <a href="{{ ingress }}/" class="nav-menu-item">{{ t.nav_cellar }}</a>
+    <a href="{{ ingress }}/cellar" class="nav-menu-item active">{{ t.nav_map }}</a>
+    {% if ai_enabled %}<a href="{{ ingress }}/chat" class="nav-menu-item">{{ t.chat_title }}</a>{% endif %}
+    <a href="{{ ingress }}/timeline" class="nav-menu-item">{{ t.timeline }}</a>
+    <a href="{{ ingress }}/stats" class="nav-menu-item">{{ t.stats_title }}</a>
+  </div>
+  <div class="header-spacer"></div>
+  <button class="theme-toggle" onclick="openModal('settingsModal')" title="{{ t.settings_title }}"><i class="lucide lucide-settings"></i></button>
+</header>
+
+<div class="content">
+  <div class="cellar-toolbar" id="cellarToolbar" hidden>
+    <div class="search-wrap">
+      <span class="search-icon"><i class="lucide lucide-search"></i></span>
+      <input type="text" id="cellarSearch" placeholder="{{ t.cellar_search }}" aria-label="{{ t.cellar_search }}" autocomplete="off">
+      <button type="button" class="search-clear icon-btn" aria-label="{{ t.search_clear }}" onclick="CellarMap.clearSearch()">&times;</button>
+    </div>
+    {% if not auth_readonly %}
+    <button type="button" class="cellar-add" title="{{ t.cellar_add_unit }}" aria-label="{{ t.cellar_add_unit }}" onclick="CellarMap.openNewUnit()"><i class="lucide lucide-plus"></i></button>
+    {% endif %}
+  </div>
+
+  <div class="cellar-focus" id="cellarFocus" role="status" hidden>
+    <span class="cellar-focus-text" id="cellarFocusText"></span>
+    <span class="cellar-focus-count" id="cellarFocusCount"></span>
+    <button type="button" class="btn-cancel" id="cellarFocusClear" onclick="CellarMap.clearFocus()">{{ t.btn_close }}</button>
+  </div>
+
+  <div class="cellar-units" id="cellarUnits"></div>
+
+  <div class="empty-state" id="cellarEmpty" hidden>
+    <i class="lucide lucide-grid-3x3"></i>
+    <h2>{{ t.cellar_empty_title }}</h2>
+    <p>{{ t.cellar_empty_text }}</p>
+    {% if not auth_readonly %}
+    <div class="cellar-empty-actions">
+      <button type="button" class="btn-submit" onclick="openCellarScan()"><i class="lucide lucide-camera"></i> {{ t.cellar_scan_btn }}</button>
+      <button type="button" class="btn-cancel" onclick="CellarMap.openNewUnit()">{{ t.cellar_add_unit }}</button>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ═══════════════ SLOT DIALOG ═══════════════ -->
+<div class="modal-overlay" id="slotModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="slotModalTitle"></span>
+      <button type="button" class="modal-close icon-btn" aria-label="{{ t.btn_close }}" onclick="closeModal('slotModal')">&times;</button>
+    </div>
+    <div class="modal-body" id="slotModalBody"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ UNIT DIALOG (new and edit) ═══════════════ -->
+<div class="modal-overlay" id="unitModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="unitModalTitle"></span>
+      <button type="button" class="modal-close icon-btn" aria-label="{{ t.btn_close }}" onclick="closeModal('unitModal')">&times;</button>
+    </div>
+    <form class="modal-body" id="unitForm" onsubmit="return CellarMap.submitUnit(event)">
+      <div class="unit-form">
+        <label class="is-wide">{{ t.cellar_unit_name }}
+          <input type="text" id="unitName" maxlength="60" autocomplete="off">
+        </label>
+        <label class="is-wide">{{ t.cellar_unit_kind }}
+          <select id="unitKind">
+            {% for kind in ['rack', 'fridge', 'shelf', 'case', 'other'] %}
+            <option value="{{ kind }}">{{ t['cellar_kind_' + kind] }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="unit-size">{{ t.cellar_unit_rows }}
+          <input type="number" id="unitRows" min="1" max="30" value="3" inputmode="numeric">
+        </label>
+        <label class="unit-size">{{ t.cellar_unit_cols }}
+          <input type="number" id="unitCols" min="1" max="30" value="6" inputmode="numeric">
+        </label>
+      </div>
+      <div class="unit-links" id="unitLinks"></div>
+      <div class="slot-actions">
+        <button type="button" class="btn-cancel" onclick="closeModal('unitModal')">{{ t.btn_cancel }}</button>
+        <button type="submit" class="btn-submit" id="unitSubmit"></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ═══════════════ WINE VIEW MODAL ═══════════════ -->
+{% include '_wine_view_modal.html' %}
+{% include '_wine_view_extras.html' %}
+
+{% include '_settings_modal.html' %}
+{% include '_import_preview_modal.html' %}
+
+<!-- ═══════════════ LIGHTBOX ═══════════════ -->
+<div class="lightbox-overlay" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
+  <img id="lightboxImg" src="" alt="{{ t.lightbox_alt }}">
+</div>
+
+<script src="{{ ingress }}/static/theme.js"></script>
+<script>
+var INGRESS = '{{ ingress }}';
+var T = {{ t | tojson }};
+var CURRENCY = '{{ currency }}';
+var AUTH_READONLY = {{ auth_readonly | tojson }};
+var CELLAR = { units: {{ units | tojson }}, wines: {{ map_wines | tojson }} };
+</script>
+{% include '_wine_edit_modal.html' %}
+<script src="{{ ingress }}/static/cellar.js"></script>
+{% include '_camera_menu.html' %}
+{% if not auth_readonly %}<button type="button" class="fab" id="cellarScanFab" onclick="openCellarScan()" title="{{ t.camera_scan_cellar }}" aria-label="{{ t.camera_scan_cellar }}"><i class="lucide lucide-camera"></i></button>{% endif %}
+
+<nav class="bottom-tab-bar">
+  <a class="tab-item" href="{{ ingress }}/">
+    <i class="lucide lucide-bottle-wine"></i><span>{{ t.nav_cellar }}</span>
+  </a>
+  <a class="tab-item active" href="{{ ingress }}/cellar">
+    <i class="lucide lucide-grid-3x3"></i><span>{{ t.nav_map }}</span>
+  </a>
+  {% if ai_enabled %}
+  <a class="tab-item" href="{{ ingress }}/chat">
+    <i class="lucide lucide-message-circle"></i><span>{{ t.chat_title }}</span>
+  </a>
+  {% endif %}
+  <a class="tab-item" href="{{ ingress }}/timeline">
+    <i class="lucide lucide-timeline"></i><span>{{ t.timeline }}</span>
+  </a>
+  <a class="tab-item" href="{{ ingress }}/stats">
+    <i class="lucide lucide-chart-column"></i><span>{{ t.stats_title }}</span>
+  </a>
+</nav>
+
+</body>
+</html>

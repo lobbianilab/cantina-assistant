@@ -390,6 +390,13 @@ function openViewModal(id, wine) {
     details += viewRow('lucide-calendar-range', T.view_drink_window || 'Drink window', window_str);
   }
   if (w.location) details += viewRow('lucide-map-pin', T.label_location || 'Location', w.location);
+  var places = w.cellar_places || (window.CELLAR_PLACES || {})[id] || [];
+  if (places.length) {
+    details += '<div class="view-row"><i class="lucide lucide-grid-3x3"></i>'
+             + '<span class="view-label">' + escapeHtml(T.cellar_in_map) + '</span>'
+             + '<a href="' + _apiBase() + '/cellar?wine=' + encodeURIComponent(id) + '" class="view-vivino-link view-value">'
+             + escapeHtml(cellarPlacesText(places)) + '</a></div>';
+  }
   if (w.vivino_id) {
     details += '<div class="view-row"><i class="lucide lucide-external-link"></i>'
              + '<span class="view-label">Vivino</span>'
@@ -413,6 +420,19 @@ function openViewModal(id, wine) {
   document.getElementById('viewModalBody').innerHTML = html;
   if (photos.length) showViewPhoto(coverIndex);
   openModal('viewModal');
+}
+
+// "Rack · row 2, position 5" for one bottle, "Rack ×2, Fridge" for several.
+function cellarPlacesText(places) {
+  if (places.length === 1) {
+    return places[0].name + ' · ' + T.cellar_position.replace('{row}', places[0].row).replace('{col}', places[0].col);
+  }
+  var names = [], counts = {};
+  places.forEach(function(p) {
+    if (!counts[p.name]) names.push(p.name);
+    counts[p.name] = (counts[p.name] || 0) + 1;
+  });
+  return names.map(function(n) { return counts[n] > 1 ? n + ' ×' + counts[n] : n; }).join(', ');
 }
 
 function editFromView() {
@@ -514,6 +534,7 @@ function aiSettingsLoad() {
       _aiSettings = data;
       document.getElementById('aiProviderSelect').value = data.settings.ai_provider || 'none';
       document.getElementById('aiChatModelInput').value = data.settings.chat_model || '';
+      document.getElementById('aiScanModelInput').value = data.settings.scan_model || '';
       document.getElementById('aiHostInput').value = data.settings.ollama_host || '';
       document.getElementById('aiBaseUrlInput').value = data.settings.openai_compatible_base_url || '';
       aiSettingsProviderChanged();
@@ -540,11 +561,11 @@ var _aiModelCache = {};
 var _modelDdTarget = null;
 
 function _aiSetModelButtons(hasModels) {
-  ['aiModelDdBtn', 'aiChatModelDdBtn'].forEach(function(id) {
+  ['aiModelDdBtn', 'aiChatModelDdBtn', 'aiScanModelDdBtn'].forEach(function(id) {
     var b = document.getElementById(id);
     if (b) b.style.display = hasModels ? '' : 'none';
   });
-  ['aiModelInput', 'aiChatModelInput'].forEach(function(id) {
+  ['aiModelInput', 'aiChatModelInput', 'aiScanModelInput'].forEach(function(id) {
     var input = document.getElementById(id);
     if (input) input.readOnly = hasModels;
   });
@@ -584,7 +605,7 @@ function toggleModelDd(inputId, ev) {
   if (models.length > 20) {
     html += '<input type="text" class="model-dd-filter" oninput="filterModelDd(this)" onclick="event.stopPropagation()">';
   }
-  if (inputId === 'aiChatModelInput') {
+  if (inputId === 'aiChatModelInput' || inputId === 'aiScanModelInput') {
     html += '<div class="model-dd-item' + (current === '' ? ' active' : '') + '" data-model="" tabindex="0" role="button">&mdash;</div>';
   }
   html += models.map(function(m) {
@@ -643,7 +664,8 @@ function aiSettingsSave(cb) {
   var p = document.getElementById('aiProviderSelect').value;
   var payload = {
     ai_provider: p,
-    chat_model: document.getElementById('aiChatModelInput').value
+    chat_model: document.getElementById('aiChatModelInput').value,
+    scan_model: document.getElementById('aiScanModelInput').value
   };
   if (p !== 'none') {
     payload[p + '_model'] = document.getElementById('aiModelInput').value;
@@ -1104,7 +1126,7 @@ document.addEventListener('DOMContentLoaded', function() {
   updateThemeDropdown();
   initSettingsTabs();
   if (document.getElementById('aiProviderSelect')) aiSettingsLoad();
-  ['aiModelInput', 'aiChatModelInput'].forEach(function(id) {
+  ['aiModelInput', 'aiChatModelInput', 'aiScanModelInput'].forEach(function(id) {
     var input = document.getElementById(id);
     if (input) input.addEventListener('click', function(e) {
       if (input.readOnly) toggleModelDd(id, e);
