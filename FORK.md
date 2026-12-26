@@ -6,6 +6,7 @@ Fork di [ha-wine-tracker](https://github.com/xenofex7/ha-wine-tracker) di xenofe
 
 - [PR 45](https://github.com/xenofex7/ha-wine-tracker/pull/45): più foto per vino, con tipo e copertina.
 - [PR 46](https://github.com/xenofex7/ha-wine-tracker/pull/46): l'import non confonde più le annate dello stesso vino.
+- Scansione AI con fronte e retro (ramo `scansione-ai`): su telefono la scansione chiede l'etichetta davanti e poi quella dietro, che si può saltare, e le legge in una sola richiesta. Raddrizza le foto, salva lotto e sboccatura e mostra la data di imbottigliamento quando il lotto la contiene. L'annata viene compilata solo se è stampata in etichetta.
 - Nome, slug (`cantina_assistant`), porta (5052) e cartella dati (`/share/cantina-assistant`) propri, per convivere con l'originale in Home Assistant. I dati si portano di qua con export e import.
 
 `wine-tracker-dev/` è rimasta quella dell'originale: non contiene queste modifiche.

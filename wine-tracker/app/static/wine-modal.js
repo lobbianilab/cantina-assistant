@@ -7,7 +7,7 @@
  *   PHOTO_COVER_PRECEDENCE, MAX_PHOTOS - photo rules shared with the server
  *
  * Provides:
- *   openWinePhotos(), addWinePhotos(), addStoredPhoto(), setAiPhoto(),
+ *   openWinePhotos(), addWinePhotos(), addStoredPhoto(), setAiPhotos(),
  *   activeWinePhoto(), rotateWinePhoto(), deleteWinePhoto(),
  *   getWineFormState(), isWineFormDirty(), tryCloseWineModal(),
  *   toggleVivinoIdPopover(), closeVivinoIdPopover(),
@@ -25,7 +25,7 @@ function getWineFormState() {
   var fields = ['wine_name','wine_producer','wine_year','wine_qty','wine_type','wine_region',
                 'wine_notes','wine_purchased_at','wine_price','wine_drink_from',
                 'wine_drink_until','wine_location','wine_grape','wine_bottle_format',
-                'wine_alcohol_pct'];
+                'wine_alcohol_pct', 'wine_lot_code', 'wine_disgorgement'];
   var parts = fields.map(function(id) { return document.getElementById(id).value; });
   for (var i = 1; i <= 5; i++) {
     var el = document.getElementById('wine_star' + i);
@@ -57,12 +57,12 @@ var winePhotos = [];
 var activePhotoFile = null;
 var photoSession = 0;      // ignores uploads that finish after the modal was reopened
 var photoUploads = 0;
-var aiPhotoFile = null;    // photo of the running AI analysis, replaced on retry
+var aiPhotoFiles = [];     // photos of the running AI analysis, replaced on retry
 
 function openWinePhotos(images, activeFile) {
   photoSession++;
   photoUploads = 0;
-  aiPhotoFile = null;
+  aiPhotoFiles = [];
   winePhotos = images.map(function(p) { return Object.assign({}, p); });
   activePhotoFile = activeFile || null;
   renderWinePhotos();
@@ -125,10 +125,14 @@ function addStoredPhoto(file) {
   renderWinePhotos();
 }
 
-function setAiPhoto(file) {
-  winePhotos = winePhotos.filter(function(p) { return p.file !== aiPhotoFile; });
-  aiPhotoFile = file;
-  addStoredPhoto(file);
+// Takes over the scanned photos as [{file, kind}], the first one shown.
+function setAiPhotos(photos) {
+  winePhotos = winePhotos.filter(function(p) { return aiPhotoFiles.indexOf(p.file) < 0; });
+  photos = photos.slice(0, MAX_PHOTOS - winePhotos.length);
+  aiPhotoFiles = photos.map(function(p) { return p.file; });
+  photos.forEach(function(p) { winePhotos.push({ file: p.file, kind: p.kind }); });
+  if (photos.length) activePhotoFile = photos[0].file;
+  renderWinePhotos();
 }
 
 function uploadPhoto(blob, name) {

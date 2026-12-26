@@ -109,6 +109,9 @@
        data-grape="{{ w['grape'] or '' }}"
        data-producer="{{ w['producer'] or '' }}"
        data-alcohol_pct="{{ w['alcohol_pct'] or '' }}"
+       data-lot_code="{{ w['lot_code'] or '' }}"
+       data-lot_bottled="{{ w['lot_bottled'] or '' }}"
+       data-disgorgement="{{ w['disgorgement'] or '' }}"
        data-vivino_id="{{ w['vivino_id'] or '' }}"
        data-bottle_format="{{ '%g'|format(w['bottle_format'] or 0.75) }}">
 
@@ -722,6 +725,9 @@ function getCardData(el) {
     grape: d.grape || null,
     producer: d.producer || null,
     alcohol_pct: d.alcohol_pct ? parseFloat(d.alcohol_pct) : null,
+    lot_code: d.lot_code || null,
+    lot_bottled: d.lot_bottled || null,
+    disgorgement: d.disgorgement || null,
     bottle_format: d.bottle_format ? parseFloat(d.bottle_format) : 0.75,
     vivino_id: d.vivino_id ? parseInt(d.vivino_id) : null
   }};
@@ -1037,6 +1043,9 @@ function updateCardData(card, w) {
   card.dataset.grape = w.grape || '';
   card.dataset.producer = w.producer || '';
   card.dataset.alcohol_pct = w.alcohol_pct || '';
+  card.dataset.lot_code = w.lot_code || '';
+  card.dataset.lot_bottled = w.lot_bottled || '';
+  card.dataset.disgorgement = w.disgorgement || '';
   card.dataset.bottle_format = w.bottle_format || '0.75';
   card.dataset.vivino_id = w.vivino_id || '';
   card.classList.toggle('empty', w.quantity == 0);

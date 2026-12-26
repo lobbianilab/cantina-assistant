@@ -365,6 +365,9 @@ function openViewModal(id, wine) {
   }
   if (w.grape) details += viewRow('lucide-grape', T.label_grape || 'Grape', w.grape);
   if (w.alcohol_pct) details += viewRow('lucide-percent', T.label_alcohol_pct || 'Alcohol', w.alcohol_pct + '% vol');
+  if (w.lot_code) details += viewRow('lucide-hash', T.label_lot || 'Lot', w.lot_code);
+  if (w.lot_bottled) details += viewRow('lucide-calendar-days', T.label_bottled || 'Bottled', formatBottled(w.lot_bottled));
+  if (w.disgorgement) details += viewRow('lucide-calendar-days', T.label_disgorgement || 'Disgorged', w.disgorgement);
   if (w.purchased_at) details += viewRow('lucide-shopping-cart', T.label_purchased_at || 'Purchased at', w.purchased_at);
   if (w.price) {
     details += viewRow('lucide-banknote', T.label_price || 'Price', CURRENCY + ' ' + Number(w.price).toFixed(2));

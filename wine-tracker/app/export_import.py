@@ -55,6 +55,8 @@ WINE_COLUMNS = [
     "producer",
     "alcohol_pct",
     "images",
+    "lot_code",
+    "disgorgement",
 ]
 
 # A subset of columns presented in the CSV for readability. The JSON
@@ -75,6 +77,8 @@ CSV_COLUMNS = [
     "location",
     "bottle_format",
     "alcohol_pct",
+    "lot_code",
+    "disgorgement",
     "notes",
     "image",
     "vivino_id",
@@ -139,6 +143,8 @@ def _build_readme(manifest: dict) -> str:
 | `bottle_format` | number | Bottle volume in liters, e.g. `0.75`, `1.5` |
 | `producer` | string | Producer / winery name |
 | `alcohol_pct` | number | Alcohol content in % vol, e.g. `13.5` |
+| `lot_code` | string | Production lot as printed on the bottle, e.g. `L26293` |
+| `disgorgement` | string | Disgorgement date or year of a sparkling wine, as printed |
 | `notes` | string | Free-text tasting notes |
 | `image` | string | Filename of the cover photo (file lives in `images/`) |
 | `images` | string | JSON list of all photos with `file`, `kind` (`bottle`, `front`, `back` or `generic`) and `cover` if picked by hand |
@@ -282,6 +288,11 @@ CSV_ALIASES = {
     "produzent": "producer",
     "alcohol_pct": "alcohol_pct",
     "alkohol": "alcohol_pct",
+    "lot_code": "lot_code",
+    "lot": "lot_code",
+    "lotto": "lot_code",
+    "disgorgement": "disgorgement",
+    "sboccatura": "disgorgement",
     "notes": "notes",
     "notizen": "notes",
     "image": "image",

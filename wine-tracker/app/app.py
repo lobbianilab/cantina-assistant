@@ -19,6 +19,7 @@ from wine_images import (
     ALLOWED_EXT, COVER_PRECEDENCE, MAX_IMAGES, clean_images, cover_image,
     image_columns, label_file, load_images, safe_upload_ref,
 )
+from lot_codes import lot_info
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -701,6 +702,8 @@ def init_db():
             "producer":       "TEXT",
             "alcohol_pct":    "REAL",
             "images":         "TEXT",
+            "lot_code":       "TEXT",
+            "disgorgement":   "TEXT",
         }
         for col, dtype in migrations.items():
             if col not in existing:
@@ -826,6 +829,7 @@ def wine_json(wine_id):
             except (json.JSONDecodeError, TypeError):
                 d[key] = None
     d["cover_kind"] = cover_kind(d)
+    d["lot_bottled"] = lot_bottled(d)
     d["images"] = load_images(d)
     return d
 
@@ -833,6 +837,12 @@ def wine_json(wine_id):
 def cover_kind(wine):
     """Kind of the cover photo, None for a wine without photos."""
     return next((i["kind"] for i in load_images(wine) if i["file"] == wine["image"]), None)
+
+
+def lot_bottled(wine):
+    """Bottling date read from the lot code as "YYYY-MM" or "YYYY", else None."""
+    info = lot_info(wine["lot_code"], vintage=wine["year"])
+    return info and info["bottled"]
 
 
 def stats_json():
@@ -1015,7 +1025,10 @@ def index():
         sql += " AND quantity > 0"
 
     sql += " ORDER BY type, name, year"
-    wines = [{**dict(row), "cover_kind": cover_kind(row)} for row in db.execute(sql, params)]
+    wines = [
+        {**dict(row), "cover_kind": cover_kind(row), "lot_bottled": lot_bottled(row)}
+        for row in db.execute(sql, params)
+    ]
 
     stats = db.execute(
         "SELECT SUM(quantity) as total, COUNT(DISTINCT name) as types FROM wines WHERE quantity > 0"
@@ -1076,6 +1089,8 @@ def add():
         "food_pairings": food_pairings_raw,
         "producer": request.form.get("producer", "").strip() or None,
         "alcohol_pct": float(alcohol_raw) if alcohol_raw else None,
+        "lot_code": request.form.get("lot_code", "").strip() or None,
+        "disgorgement": request.form.get("disgorgement", "").strip() or None,
     })
     db.commit()
     log_timeline(db, new_id, "added", int(request.form.get("quantity", 1)))
@@ -1127,6 +1142,10 @@ def edit(wine_id):
         alcohol_val = float(alcohol_raw) if alcohol_raw else None
     else:
         alcohol_val = wine["alcohol_pct"]
+    label_texts = {
+        key: (request.form.get(key, "").strip() or None) if key in request.form else wine[key]
+        for key in ("lot_code", "disgorgement")
+    }
     new_quantity = int(request.form.get("quantity", 0))
     update_wine(db, wine_id, {
         "name": request.form["name"].strip(),
@@ -1150,6 +1169,7 @@ def edit(wine_id):
         "food_pairings": food_pairings_raw,
         "producer": producer_raw,
         "alcohol_pct": alcohol_val,
+        **label_texts,
     })
     # Log quantity changes
     if new_quantity != old_quantity:
@@ -1203,6 +1223,9 @@ def duplicate(wine_id):
         "added": str(date.today()),
         "bottle_format": wine["bottle_format"] if wine["bottle_format"] is not None else 0.75,
     })
+    if str(new_year or "") != str(wine["year"] or ""):
+        # Another vintage is another bottling: its lot is not the one copied
+        values.update({"lot_code": None, "disgorgement": None})
     new_id = insert_wine(db, values)
     db.commit()
     log_timeline(db, new_id, "added", dup_qty)
@@ -1767,6 +1790,8 @@ _AI_OPENAI_COMPAT = {
         "default_model": "anthropic/claude-opus-4.8",
         "base_url": "https://openrouter.ai/api/v1",
         "token_kwarg": "max_completion_tokens",
+        # Ignored by OpenRouter for models without reasoning
+        "fast_body": {"reasoning": {"effort": "low"}},
     },
     "openai_compatible": {
         "key_opt": "openai_compatible_api_key", "model_opt": "openai_compatible_model",
@@ -1791,16 +1816,23 @@ _AI_PROVIDERS = {"anthropic", "ollama", *_AI_OPENAI_COMPAT}
 _AI_MAX_OUTPUT_TOKENS = 4096
 
 
-def _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type):
-    """Call the Anthropic API with chat-shaped messages and an optional image."""
+def _ai_images(image_b64, media_type, extra_images):
+    """All images of a request as (base64, media type) pairs, the main one first."""
+    return ([(image_b64, media_type)] if image_b64 else []) + list(extra_images or ())
+
+
+def _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type, extra_images=()):
+    """Call the Anthropic API with chat-shaped messages and optional images."""
     import anthropic
     api_key = opts.get("anthropic_api_key", "").strip()
     model = opts.get("anthropic_model", "claude-opus-4-8").strip() or "claude-opus-4-8"
     client = anthropic.Anthropic(api_key=api_key)
-    if image_b64 and messages and messages[-1]["role"] == "user":
+    images = _ai_images(image_b64, media_type, extra_images)
+    if images and messages and messages[-1]["role"] == "user":
         last = messages[-1]
         messages = messages[:-1] + [{"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}},
+            *({"type": "image", "source": {"type": "base64", "media_type": mt, "data": b64}}
+              for b64, mt in images),
             {"type": "text", "text": last["content"]},
         ]}]
     kwargs = {"model": model, "max_tokens": _AI_MAX_OUTPUT_TOKENS, "messages": messages}
@@ -1810,14 +1842,16 @@ def _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type):
     return "".join(block.text for block in message.content if block.type == "text")
 
 
-def _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type):
-    """Call a local Ollama API with chat-shaped messages and an optional image."""
+def _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type, extra_images=()):
+    """Call a local Ollama API with chat-shaped messages and optional images."""
     import requests as req
     host = opts.get("ollama_host", "http://localhost:11434").strip().rstrip("/")
     model = opts.get("ollama_model", "llama3.2-vision").strip() or "llama3.2-vision"
-    if image_b64 and messages and messages[-1]["role"] == "user":
+    images = _ai_images(image_b64, media_type, extra_images)
+    if images and messages and messages[-1]["role"] == "user":
         last = messages[-1]
-        messages = messages[:-1] + [{"role": "user", "content": last["content"], "images": [image_b64]}]
+        messages = messages[:-1] + [{"role": "user", "content": last["content"],
+                                     "images": [b64 for b64, _ in images]}]
     if system_prompt:
         messages = [{"role": "system", "content": system_prompt}] + messages
     response = req.post(
@@ -1829,8 +1863,14 @@ def _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type):
     return response.json()["message"]["content"]
 
 
-def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type):
-    """Call an OpenAI-compatible API, parameterized by _AI_OPENAI_COMPAT."""
+def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type,
+                           extra_images=(), fast=False):
+    """Call an OpenAI-compatible API, parameterized by _AI_OPENAI_COMPAT.
+
+    `fast` asks for little reasoning where the provider has a tested way to
+    say so: reading a label needs none, and reasoning models otherwise take
+    several times as long and can use up the output limit before answering.
+    """
     from openai import OpenAI
     cfg = _AI_OPENAI_COMPAT[provider]
     api_key = opts.get(cfg["key_opt"], "").strip() or cfg.get("key_fallback", "")
@@ -1840,37 +1880,49 @@ def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, m
     else:
         base_url = cfg["base_url"]
     client = OpenAI(api_key=api_key, base_url=base_url)
-    if image_b64 and messages and messages[-1]["role"] == "user":
+    images = _ai_images(image_b64, media_type, extra_images)
+    if images and messages and messages[-1]["role"] == "user":
         last = messages[-1]
         messages = messages[:-1] + [{"role": "user", "content": [
-            {"type": "image_url", "image_url": {"url": f"data:{media_type};base64,{image_b64}"}},
+            *({"type": "image_url", "image_url": {"url": f"data:{mt};base64,{b64}"}}
+              for b64, mt in images),
             {"type": "text", "text": last["content"]},
         ]}]
     if system_prompt:
         messages = [{"role": "system", "content": system_prompt}] + messages
+    extra = {}
+    if fast and "fast_body" in cfg:
+        extra["extra_body"] = cfg["fast_body"]
     response = client.chat.completions.create(
         model=model,
         messages=messages,
         **{cfg["token_kwarg"]: _AI_MAX_OUTPUT_TOKENS},
+        **extra,
     )
     return response.choices[0].message.content
 
 
-def _call_ai(provider, messages, system_prompt, opts, image_b64=None, media_type=None):
+def _call_ai(provider, messages, system_prompt, opts, image_b64=None, media_type=None,
+             extra_images=(), fast=False):
     """Dispatch a chat-shaped request to the configured AI provider."""
     if provider == "anthropic":
-        return _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type)
+        return _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type, extra_images)
     if provider == "ollama":
-        return _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type)
+        return _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type, extra_images)
     if provider in _AI_OPENAI_COMPAT:
-        return _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type)
+        return _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type,
+                                      extra_images, fast)
     raise ValueError(f"Unknown AI provider: {provider}")
 
 
-def _call_ai_single(provider, image_b64, media_type, prompt, opts):
-    """One-shot analysis: a single user message, no system prompt."""
+def _call_ai_single(provider, image_b64, media_type, prompt, opts, extra_images=()):
+    """One-shot analysis: a single user message, no system prompt.
+
+    `extra_images` are further (base64, media type) photos of the same bottle.
+    """
     return _call_ai(provider, [{"role": "user", "content": prompt}], None, opts,
-                    image_b64=image_b64, media_type=media_type)
+                    image_b64=image_b64, media_type=media_type,
+                    extra_images=extra_images, fast=True)
 
 
 def _call_chat(provider, messages, system_prompt, opts, image_b64=None, media_type=None):
@@ -1920,43 +1972,93 @@ def _build_wine_cellar_context(fields=CHAT_WINE_FIELDS):
 
 # ── AI Wine Label Analysis ───────────────────────────────────────────────────
 
+_ROTATIONS = {90: "ROTATE_270", 180: "ROTATE_180", 270: "ROTATE_90"}   # clockwise -> PIL
+
+
+def rotate_upload(filename, clockwise):
+    """Turn a stored photo clockwise by 90, 180 or 270 degrees, in place."""
+    from PIL import Image
+
+    path = os.path.join(UPLOAD_DIR, filename)
+    with Image.open(path) as img:
+        rotated = img.transpose(getattr(Image.Transpose, _ROTATIONS[clockwise]))
+        rotated.load()
+    rotated.save(path, quality=90)
+
+
+def apply_photo_hints(images, hints):
+    """Use what the AI saw in freshly scanned photos: which label, which way up.
+
+    `images` are {"file", "kind"} dicts in the order sent, `hints` the "photos"
+    list of the AI answer. Kinds are only taken over when they tell the two
+    photos apart; a photo lying on its side or upside down is turned upright.
+    """
+    hints = hints if isinstance(hints, list) else []
+    hints = [h if isinstance(h, dict) else {} for h in hints[:len(images)]]
+    kinds = [h.get("kind") for h in hints]
+    if len(images) == 1 and kinds and kinds[0] in ("front", "back"):
+        images[0]["kind"] = kinds[0]
+    elif len(images) == 2 and sorted(map(str, kinds)) == ["back", "front"]:
+        for image, kind in zip(images, kinds):
+            image["kind"] = kind
+    for image, hint in zip(images, hints):
+        if hint.get("rotation") in _ROTATIONS:
+            try:
+                rotate_upload(image["file"], hint["rotation"])
+            except Exception:
+                app.logger.exception("Could not rotate %s", image["file"])
+
+
 @app.route("/api/analyze-wine", methods=["POST"])
 def analyze_wine():
-    """Receive a wine label photo, save it, and call AI Vision to extract details."""
+    """Receive the photos of a bottle, save them, and call AI Vision to extract details.
+
+    `image` is the front or only label, `image_back` the optional back label.
+    """
     opts = load_options()
     provider = opts.get("ai_provider", "none").strip().lower()
 
     if provider == "none" or not _is_ai_configured(opts):
         return jsonify({"ok": False, "error": "no_api_key"}), 400
 
-    file = request.files.get("image")
-    if not file or not file.filename:
+    files = [f for f in (request.files.get("image"), request.files.get("image_back")) if f and f.filename]
+    # Save the photos first (persisted even if the API fails)
+    saved = [name for name in (save_image(f) for f in files) if name]
+    if not saved:
         return jsonify({"ok": False, "error": "no_image"}), 400
+    images = [{"file": name, "kind": kind}
+              for name, kind in zip(saved, ("front", "back") if len(saved) > 1 else ("generic",))]
+    photos = {"image_filename": saved[0], "images": images}
 
-    # Save image first (persisted even if API fails)
-    image_filename = save_image(file)
-    if not image_filename:
-        return jsonify({"ok": False, "error": "no_image"}), 400
-
-    image_b64, media_type = _load_image_b64(image_filename)
+    loaded = [_load_image_b64(name) for name in saved]
+    image_b64, media_type = loaded[0]
 
     try:
-        fields = _analyze_wine_from_context(opts, image_b64, media_type, {})
-        return jsonify({"ok": True, "fields": fields, "image_filename": image_filename})
+        fields = _analyze_wine_from_context(opts, image_b64, media_type, {}, extra_images=loaded[1:])
+        apply_photo_hints(images, fields.pop("photos", None))
+        return jsonify({"ok": True, "fields": fields, **photos})
 
     except json.JSONDecodeError:
         app.logger.exception("AI analyze-wine JSON parse error")
-        return jsonify({"ok": False, "error": "parse_error", "image_filename": image_filename}), 500
+        return jsonify({"ok": False, "error": "parse_error", **photos}), 500
     except ValueError as e:
         if str(e) == "invalid_provider":
-            return jsonify({"ok": False, "error": "invalid_provider", "image_filename": image_filename}), 400
+            return jsonify({"ok": False, "error": "invalid_provider", **photos}), 400
         raise
     except Exception as e:
         app.logger.exception("AI analyze-wine error: %s", e)
         error_msg = str(e)
         if "timeout" in error_msg.lower():
-            return jsonify({"ok": False, "error": "timeout", "image_filename": image_filename}), 500
-        return jsonify({"ok": False, "error": "api_error", "message": error_msg, "image_filename": image_filename}), 500
+            return jsonify({"ok": False, "error": "timeout", **photos}), 500
+        return jsonify({"ok": False, "error": "api_error", "message": error_msg, **photos}), 500
+
+
+@app.route("/api/lot-info")
+def api_lot_info():
+    """What a lot code says about the bottling date (see lot_codes.py)."""
+    info = lot_info(request.args.get("lot", ""), wine_type=request.args.get("type"),
+                    vintage=request.args.get("year"))
+    return jsonify({"ok": True, "info": info})
 
 
 # ── Vivino Wine Search ──────────────────────────────────────────────────────
@@ -2313,7 +2415,13 @@ def upload_wine_image():
 
 # ── AI Re-analysis (image, text, or both) ─────────────────────────────────────
 
-def _wine_json_schema():
+def _wine_json_schema(photos=0):
+    """JSON shape asked from the AI; `photos` is the number of images sent."""
+    label_fields = """
+  "lot_code": "production lot code as printed, or null",
+  "disgorgement": "disgorgement date or year as printed, or null",""" if photos else ""
+    photo_fields = """,
+  "photos": [{"kind": "front or back", "rotation": 0, 90, 180 or 270}]""" if photos else ""
     return """{
   "name": "wine name",
   "producer": "producer/winery name or null",
@@ -2326,20 +2434,27 @@ def _wine_json_schema():
   "drink_until": year as integer or null,
   "notes": "brief tasting notes",
   "bottle_format": number or null,
-  "alcohol_pct": number or null,
+  "alcohol_pct": number or null,""" + label_fields + """
   "maturity_data": {"youth": [start_year, end_year], "maturity": [start_year, end_year], "peak": [start_year, end_year], "decline": [start_year, end_year]},
   "taste_profile": {"body": 1-5, "tannin": 1-5, "acidity": 1-5, "sweetness": 1-5},
-  "food_pairings": ["dish1", "dish2", "dish3"]
+  "food_pairings": ["dish1", "dish2", "dish3"]""" + photo_fields + """
 }"""
 
 
-def _wine_json_rules(lang="en"):
+_VINTAGE_RULE = "- vintage must be a 4-digit year or null"
+_LABEL_RULES = """- vintage: the harvest year printed on the bottle as a 4-digit year, or null. It stands next to the wine name, after words like 'vendemmia', 'annata', 'vintage', 'cosecha', 'millésime', or on its own, often in small print right before or after the lot code on the back label ('2025 L.62E21' is vintage 2025). Never build it from the digits of a lot code, a time stamp, a bottling or disgorgement date ('sboccatura 2025'), a founding year ('dal 1902') or today's date, and never guess it: a wine without a printed vintage gets null.
+- lot_code: the production lot exactly as printed, usually starting with 'L' or after 'Lotto'/'Lot' (e.g. 'L26293', 'L.13309-5C', 'L11/19'), without a time stamp that may follow it (e.g. '12:24'). null if there is none or it cannot be read.
+- disgorgement: only for sparkling wines that print 'sboccatura', 'dégorgement' or 'disgorged': the date or year as printed (e.g. '2025', '10/2024'), without the word itself. null otherwise.
+- photos: one entry per image, in the order given. kind: 'front' for the main label, 'back' for the label with the legal text and the barcode. rotation: degrees the image must be turned CLOCKWISE so that its text reads upright; 0 if it already does."""
+
+
+def _wine_json_rules(lang="en", photos=0):
     lang_names = {"de": "German", "en": "English", "fr": "French", "it": "Italian",
                   "es": "Spanish", "pt": "Portuguese", "nl": "Dutch"}
     lang_name = lang_names.get(lang, "English")
     return f"""Rules:
 - wine_type MUST be exactly one of the listed values
-- vintage must be a 4-digit year or null
+{_LABEL_RULES if photos else _VINTAGE_RULE}
 - drink_from/drink_until: estimate a reasonable drinking window based on wine type, grape, region, and vintage using your wine expertise. For example, a simple Pinot Grigio 2023 might be 2024-2026, while a Barolo 2018 might be 2025-2035. Only return null if you cannot determine enough about the wine to estimate.
 - price as number without currency symbol, or null
 - bottle_format: volume in liters as number (e.g. 0.75, 1.5, 0.375). Only set if clearly visible on the label. Valid values: 0.1875, 0.375, 0.75, 1.5, 3, 4.5, 6, 9, 12, 15. Return null if not clearly identifiable (do NOT guess).
@@ -2372,12 +2487,34 @@ def _load_image_b64(image_filename):
     return image_b64, media_type
 
 
-def _analyze_wine_from_context(opts, image_b64, media_type, wine_context):
+def _clean_label_fields(fields):
+    """Tidy the values the AI copied from the label; drops what cannot be right."""
+    lot = fields.get("lot_code")
+    lot = re.sub(r"\s+\d{1,2}[:.]\d{2}$", "", lot.strip()) if isinstance(lot, str) else ""
+    fields["lot_code"] = lot[:40] or None
+
+    disgorgement = fields.get("disgorgement")
+    if isinstance(disgorgement, (int, float)):
+        disgorgement = str(int(disgorgement))
+    if isinstance(disgorgement, str):
+        disgorgement = re.sub(r"^\D*", "", disgorgement.strip())[:20]
+    fields["disgorgement"] = disgorgement or None
+
+    try:
+        vintage = int(fields.get("vintage"))
+    except (TypeError, ValueError):
+        vintage = None
+    fields["vintage"] = vintage if vintage and 1800 <= vintage <= date.today().year else None
+
+
+def _analyze_wine_from_context(opts, image_b64, media_type, wine_context, extra_images=()):
     """Call the configured AI provider to extract/enrich wine fields.
 
     Returns a dict of wine fields (may be partial), or raises on error.
     Accepts image, text context, or both. Used by the /api/reanalyze-wine
-    HTTP endpoint and by enrich_wine().
+    HTTP endpoint and by enrich_wine(). `extra_images` are further
+    (base64, media type) photos of the same bottle, e.g. its back label;
+    with photos the result also carries "photos" (see apply_photo_hints).
     """
     context_parts = []
     if wine_context.get("name"):   context_parts.append(f"Name: {wine_context['name']}")
@@ -2389,14 +2526,18 @@ def _analyze_wine_from_context(opts, image_b64, media_type, wine_context):
     if not image_b64 and not context_parts:
         raise ValueError("no_data")
 
-    schema = _wine_json_schema()
-    rules = _wine_json_rules(LANG)
+    extra_images = [i for i in extra_images if i[0]] if image_b64 else []
+    photos = 1 + len(extra_images) if image_b64 else 0
+    schema = _wine_json_schema(photos)
+    rules = _wine_json_rules(LANG, photos)
+    subject = ("these photos of one wine bottle (its labels, e.g. front and back)" if photos > 1
+               else "this wine bottle label image")
 
     if image_b64 and context_parts:
         ctx = "\n".join(context_parts)
-        prompt = f"Analyze this wine bottle label image. The user already knows:\n{ctx}\n\nExtract/verify the following fields and return ONLY valid JSON:\n{schema}\n{rules}"
+        prompt = f"Analyze {subject}. The user already knows:\n{ctx}\n\nExtract/verify the following fields and return ONLY valid JSON:\n{schema}\n{rules}"
     elif image_b64:
-        prompt = f"Analyze this wine bottle label image. Extract the following fields and return ONLY valid JSON:\n{schema}\n{rules}"
+        prompt = f"Analyze {subject}. Extract the following fields and return ONLY valid JSON:\n{schema}\n{rules}"
     else:
         ctx = "\n".join(context_parts)
         prompt = f"Based on the following wine information, fill in as many missing details as possible using your wine expertise. Known information:\n{ctx}\n\nReturn ONLY valid JSON with these fields (fill in what you can determine):\n{schema}\n{rules}"
@@ -2405,7 +2546,11 @@ def _analyze_wine_from_context(opts, image_b64, media_type, wine_context):
     if provider not in _AI_PROVIDERS:
         raise ValueError("invalid_provider")
 
-    raw = _call_ai_single(provider, image_b64, media_type, prompt, opts).strip()
+    if extra_images:
+        raw = _call_ai_single(provider, image_b64, media_type, prompt, opts, extra_images=extra_images)
+    else:
+        raw = _call_ai_single(provider, image_b64, media_type, prompt, opts)
+    raw = (raw or "").strip()       # some models answer without any text
 
     if raw.startswith("```"):
         raw = raw.split("\n", 1)[-1]
@@ -2416,6 +2561,8 @@ def _analyze_wine_from_context(opts, image_b64, media_type, wine_context):
 
     if fields.get("wine_type") and fields["wine_type"] not in WINE_TYPES:
         fields["wine_type"] = ""
+    if photos:
+        _clean_label_fields(fields)
 
     return fields
 
@@ -2469,13 +2616,20 @@ def reanalyze_wine():
         return jsonify({"ok": False, "error": "no_api_key"}), 400
 
     body = request.get_json(silent=True) or {}
-    image_filename = (body.get("image_filename") or "").strip()
+    # `image_filenames` lists the labels to read (front first); `image_filename`
+    # is the single photo sent by older clients.
+    names = body.get("image_filenames")
+    names = names if isinstance(names, list) else [body.get("image_filename")]
+    names = [n for n in (safe_upload_ref(n) for n in names) if n][:2]
     wine_context = body.get("wine_context") or {}
 
-    image_b64, media_type = _load_image_b64(image_filename)
+    loaded = [i for i in (_load_image_b64(n) for n in names) if i[0]]
+    image_b64, media_type = loaded[0] if loaded else (None, "image/jpeg")
 
     try:
-        fields = _analyze_wine_from_context(opts, image_b64, media_type, wine_context)
+        fields = _analyze_wine_from_context(opts, image_b64, media_type, wine_context,
+                                            extra_images=loaded[1:])
+        fields.pop("photos", None)
         return jsonify({"ok": True, "fields": fields})
 
     except json.JSONDecodeError:
