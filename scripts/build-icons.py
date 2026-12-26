@@ -15,14 +15,14 @@ LUCIDE_VERSION = "1.87.0"
 ICONS = """
 arrow-up-down banknote bot bottle-wine building-2 calendar-days calendar-range
 camera chart-bell-curve chart-column chart-line chart-no-axes-column check
-chevron-down chevron-up circle-alert circle-check circle-plus clock code-xml
+chevron-down chevron-right chevron-up circle-alert circle-check circle-plus clock code-xml
 coins copy crop database download earth external-link eye eye-off file-text
-glass-water globe grape grid-3x3 hash history hourglass info laptop layout-grid
+glass-water globe grape grid-3x3 hash history hourglass info laptop layout-grid link
 list list-filter loader-circle log-out map-pin menu message-circle
 messages-square moon package palette panel-left pencil percent plus refresh-cw rotate-cw
 ruler save save-plus scale search send settings shopping-cart sliders-horizontal
-star sun table timeline trash-2 trending-down trending-up triangle-alert type
-upload user utensils wine x
+star sun table timeline trash-2 trending-down trending-up triangle-alert type unlink
+upload user utensils wand-sparkles wine x
 """.split()
 FILLED_ICONS = ["star"]
 

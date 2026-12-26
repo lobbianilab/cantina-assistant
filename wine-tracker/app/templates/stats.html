@@ -85,20 +85,16 @@
 
 
 <!-- ═══════ ORIGIN MAP ═══════ -->
-{% if map_points %}
-<div class="map-card">
+{% if origins.places %}
+<div class="map-card" id="originMap">
   <h2><i class="lucide lucide-earth"></i> {{ t.stat_wine_origin }}</h2>
-  <div class="globe-wrap">
-    <canvas id="globeCanvas"></canvas>
-    <div class="globe-legend">
-      {% for p in map_points|sort(attribute='region')|sort(attribute='qty', reverse=True) %}
-      <div class="globe-legend-item">
-        <span class="globe-legend-dot"></span>
-        <span>{{ p.region }}</span>
-        <span class="globe-legend-qty">{{ p.qty }}</span>
-      </div>
-      {% endfor %}
+  <div class="origin-views" id="originViews" role="group" aria-label="{{ t.settings_origin_map }}"></div>
+  <div class="origin-body">
+    <div class="origin-map">
+      <canvas id="globeCanvas"></canvas>
+      <svg id="regionMap" role="img"></svg>
     </div>
+    <div class="origin-list" id="originList"></div>
   </div>
 </div>
 {% endif %}
@@ -562,6 +558,7 @@ function isTap(e) {
     var key = el.dataset.key;
     if (chart === 'type') return { title: WINE_TYPE_NAMES[key] || key, wines: WINE_DATA.byType[key] || [] };
     if (chart === 'region') return { title: key, wines: WINE_DATA.byRegion[key] || [] };
+    if (chart === 'origin') return window.originWines(key);
     if (chart === 'status') return { title: T['filter_dw_status_' + key], wines: WINE_DATA.byStatus[key] };
     if (chart === 'dw') {
       var yr = el.dataset.year;
@@ -766,133 +763,10 @@ document.addEventListener('DOMContentLoaded', function() {
 })();
 </script>
 
-<script type="module">
-// ── COBE 3D Globe ────────────────────────────────────────────────────────────
-import createGlobe from '{{ ingress }}/static/vendor/cobe.js';
-
-const GLOBE_THEMES = {
-  dark: {
-    dark: 1,
-    baseColor: [0.3, 0.1, 0.15],
-    markerColor: [0.9, 0.35, 0.25],
-    glowColor: [0.2, 0.05, 0.1],
-    mapBrightness: 6,
-    diffuse: 1.2
-  },
-  light: {
-    dark: 0,
-    baseColor: [1, 1, 1],
-    markerColor: [0.75, 0.15, 0.12],
-    glowColor: [0.85, 0.8, 0.75],
-    mapBrightness: 8,
-    diffuse: 2
-  }
-};
-
-let globeInstance = null;
-let phi = 0;
-let theta = 0;
-let pointerDown = false;
-let pointerX = 0;
-let pointerY = 0;
-let velocity = 0;
-let resumeAutoRotate = 0;
-
-function initGlobe() {
-  const canvas = document.getElementById('globeCanvas');
-  if (!canvas) return;
-
-  const points = {{ map_points | tojson }};
-  if (!points || points.length === 0) {
-    canvas.closest('.map-card')?.remove();
-    return;
-  }
-
-  // Build markers from map_points
-  const maxQty = Math.max(...points.map(p => p.qty));
-  const markers = points.map(p => ({
-    location: [p.lat, p.lon],
-    size: Math.max(0.04, (p.qty / maxQty) * 0.14)
-  }));
-
-  // Determine initial rotation to center on the biggest region (longitude only)
-  const biggest = points.reduce((a, b) => a.qty > b.qty ? a : b);
-  const startPhi = (226 - biggest.lon) * Math.PI / 180;  // COBE: 226° base (calibrated) minus longitude
-  phi = startPhi;
-  theta = 0.3;                                         // slight tilt to show northern hemisphere better
-
-  // Get current theme
-  const isLight = document.documentElement.classList.contains('light');
-  const theme = isLight ? GLOBE_THEMES.light : GLOBE_THEMES.dark;
-
-  // Canvas sizing
-  const w = canvas.offsetWidth;
-  const dpr = window.devicePixelRatio || 1;
-
-  // Destroy existing globe
-  if (globeInstance) { globeInstance.destroy(); globeInstance = null; }
-
-  globeInstance = createGlobe(canvas, {
-    devicePixelRatio: Math.min(dpr, 2),
-    width: w * 2,
-    height: w * 2,
-    phi: phi,
-    theta: 0.3,
-    dark: theme.dark,
-    diffuse: theme.diffuse,
-    mapSamples: 16000,
-    mapBrightness: theme.mapBrightness,
-    baseColor: theme.baseColor,
-    markerColor: theme.markerColor,
-    glowColor: theme.glowColor,
-    markers: markers,
-    opacity: 0.85,
-    onRender: (state) => {
-      const now = Date.now();
-      if (!pointerDown && now > resumeAutoRotate) {
-        phi += 0.003;
-      }
-      phi += velocity;
-      velocity *= 0.96;
-      if (Math.abs(velocity) < 0.00001) velocity = 0;
-      state.phi = phi;
-      state.theta = theta;
-      state.width = canvas.offsetWidth * 2;
-      state.height = canvas.offsetWidth * 2;
-    }
-  });
-
-  // Pointer interaction - drag to rotate (X = longitude, Y = latitude)
-  canvas.addEventListener('pointerdown', (e) => {
-    pointerDown = true;
-    pointerX = e.clientX;
-    pointerY = e.clientY;
-    velocity = 0;
-    canvas.style.cursor = 'grabbing';
-  });
-  window.addEventListener('pointerup', () => {
-    if (pointerDown) {
-      pointerDown = false;
-      resumeAutoRotate = Date.now() + 1000;
-      canvas.style.cursor = 'grab';
-    }
-  });
-  window.addEventListener('pointermove', (e) => {
-    if (pointerDown) {
-      const dx = e.clientX - pointerX;
-      const dy = e.clientY - pointerY;
-      pointerX = e.clientX;
-      pointerY = e.clientY;
-      phi += dx * 0.005;
-      theta = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, theta + dy * 0.005));
-    }
-  });
-}
-
-// Hook: recreate globe when theme changes (called by theme.js)
-window._onThemeApplied = () => initGlobe();
-initGlobe();
-</script>
+{% if origins.places %}
+<script>window.ORIGIN_MAP = {{ origins | tojson }};</script>
+<script type="module" src="{{ ingress }}/static/origin-map.js"></script>
+{% endif %}
 
 <nav class="bottom-tab-bar">
   <a class="tab-item" href="{{ ingress }}/">

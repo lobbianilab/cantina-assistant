@@ -6,6 +6,9 @@ Fork di [ha-wine-tracker](https://github.com/xenofex7/ha-wine-tracker) di xenofe
 
 - [PR 45](https://github.com/xenofex7/ha-wine-tracker/pull/45): più foto per vino, con tipo e copertina.
 - [PR 46](https://github.com/xenofex7/ha-wine-tracker/pull/46): l'import non confonde più le annate dello stesso vino.
+- Vista griglia: quantità compatta ("x 1") e annata a due cifre nelle tile.
+- Annate dello stesso vino: restano vini indipendenti ma collegati (`vintages.py`). Il dettaglio mostra le altre annate; in Impostazioni si può scegliere di raggrupparle nelle viste.
+- Mappa delle origini nelle statistiche: oltre al mappamondo, l'Europa e i singoli paesi divisi per regione del vino (`wine_regions.py`, `static/origin-map.js`). La vista si sceglie da sola in base alle bottiglie; si cambia sulla mappa o in Impostazioni. I confini vengono da Natural Earth (pubblico dominio) con `scripts/build-map.py`.
 - Nome, slug (`cantina_assistant`), porta (5052) e cartella dati (`/share/cantina-assistant`) propri, per convivere con l'originale in Home Assistant. I dati si portano di qua con export e import.
 
 `wine-tracker-dev/` è rimasta quella dell'originale: non contiene queste modifiche.

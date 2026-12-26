@@ -189,7 +189,7 @@ function chatContextReset() {
 
 // ── Settings controls (shared) ───────────────────────────────────────────────
 // Base handlers persist the preference and sync the control states.
-// index.html overrides setViewMode/setShowEmptyDefault with versions
+// index.html overrides setViewMode/setGroupVintages/setShowEmptyDefault with versions
 // that also re-render the wine grid.
 function _syncViewModeRadios(mode) {
   document.querySelectorAll('.view-mode-radio input[name="viewMode"]').forEach(function(r) {
@@ -203,6 +203,10 @@ function initSettingsControls() {
   if (adv) adv.checked = localStorage.getItem('wine-advanced-filter-default') === '1';
   var se = document.getElementById('showEmptyDefaultToggle');
   if (se) se.checked = localStorage.getItem('wine-show-empty') === '1';
+  var gv = document.getElementById('groupVintagesToggle');
+  if (gv) gv.checked = localStorage.getItem('wine-group-vintages') === '1';
+  var originMap = localStorage.getItem('wine-origin-map') || 'auto';
+  document.querySelectorAll('input[name="originMap"]').forEach(function(r) { r.checked = (r.value === originMap); });
   initChatRecordingToggle();
 }
 
@@ -214,6 +218,16 @@ function setViewMode(mode) {
 function setAdvancedFilterDefault(enabled) {
   if (enabled) localStorage.setItem('wine-advanced-filter-default', '1');
   else localStorage.removeItem('wine-advanced-filter-default');
+}
+
+function setOriginMap(mode) {
+  localStorage.setItem('wine-origin-map', mode);
+  if (typeof window._onOriginMapChange === 'function') window._onOriginMapChange();
+}
+
+function setGroupVintages(enabled) {
+  if (enabled) localStorage.setItem('wine-group-vintages', '1');
+  else localStorage.removeItem('wine-group-vintages');
 }
 
 function setShowEmptyDefault(enabled) {
@@ -349,6 +363,8 @@ function openViewModal(id, wine) {
   if (w.year) meta.push('<span>' + w.year + '</span>');
   if (w.region) meta.push('<span>' + escapeHtml(w.region) + '</span>');
   if (meta.length) html += '<div class="view-meta">' + meta.join('') + '</div>';
+
+  html += vintagesHtml(w);
 
   if (w.rating && w.rating > 0) {
     var stars = '';
@@ -884,7 +900,8 @@ function confirmImport() {
 }
 
 var PREF_KEYS = ['wine-theme', 'wine-theme-name', 'wineViewMode', 'wineTableSortCol',
-                 'wineTableSortAsc', 'wine-show-empty', 'wine-advanced-filter-default',
+                 'wineTableSortAsc', 'wine-show-empty', 'wine-group-vintages', 'wine-origin-map',
+                 'wine-advanced-filter-default',
                  'chatEditWines', 'chatRecording'];
 var _prefSyncTimer = null;
 

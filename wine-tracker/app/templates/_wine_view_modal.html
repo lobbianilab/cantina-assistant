@@ -8,3 +8,19 @@
     <div class="modal-body" id="viewModalBody"></div>
   </div>
 </div>
+
+{# Picks another wine to link as a vintage of the one shown #}
+<div class="modal-overlay" id="vintageLinkModal">
+  <div class="modal">
+    <div class="modal-header">
+      {{ t.vintage_link }}
+      <button class="modal-close icon-btn" aria-label="{{ t.btn_close }}" onclick="closeModal('vintageLinkModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="dup-hint">{{ t.vintage_link_hint }}</div>
+      <input type="text" id="vintageLinkSearch" placeholder="{{ t.search_placeholder }}" aria-label="{{ t.search_placeholder }}" autocomplete="off" oninput="renderVintageCandidates()">
+      <div class="vintage-candidates" id="vintageLinkList"></div>
+    </div>
+  </div>
+</div>
+<script src="{{ ingress }}/static/vintages.js"></script>

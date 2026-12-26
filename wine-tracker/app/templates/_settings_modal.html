@@ -115,6 +115,40 @@
         </div>
 
         <div class="settings-row settings-row--toggle">
+          <div class="settings-row-label">{{ t.settings_group_vintages }}</div>
+          <div class="settings-row-control">
+            <label class="toggle-switch">
+              <input type="checkbox" id="groupVintagesToggle" onchange="setGroupVintages(this.checked)">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-row" style="align-items: flex-start;">
+          <div class="settings-row-label" style="padding-top: .45rem;">{{ t.settings_origin_map }}{{ info_tip(t.settings_origin_map_hint) }}</div>
+          <div class="settings-row-control">
+            <div class="view-mode-radios">
+              <label class="view-mode-radio">
+                <input type="radio" name="originMap" value="auto" onchange="setOriginMap('auto')">
+                <span><i class="lucide lucide-wand-sparkles"></i> {{ t.origin_auto }}</span>
+              </label>
+              <label class="view-mode-radio">
+                <input type="radio" name="originMap" value="world" onchange="setOriginMap('world')">
+                <span><i class="lucide lucide-earth"></i> {{ t.origin_world }}</span>
+              </label>
+              <label class="view-mode-radio">
+                <input type="radio" name="originMap" value="europe" onchange="setOriginMap('europe')">
+                <span><i class="lucide lucide-globe"></i> {{ t.origin_europe }}</span>
+              </label>
+              <label class="view-mode-radio">
+                <input type="radio" name="originMap" value="country" onchange="setOriginMap('country')">
+                <span><i class="lucide lucide-map-pin"></i> {{ t.origin_country }}</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-row settings-row--toggle">
           <div class="settings-row-label">{{ t.settings_advanced_filter_default }}</div>
           <div class="settings-row-control">
             <label class="toggle-switch">
