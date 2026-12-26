@@ -21,7 +21,7 @@
 <div class="row2">
   <div>
     <label>{{ t.label_vintage }}</label>
-    <input type="number" name="year" id="wine_year" min="1900" max="2099" placeholder="2020">
+    <input type="number" name="year" id="wine_year" min="1900" max="2099" placeholder="2020" oninput="scheduleLotHint()">
   </div>
   <div>
     <label>{{ t.label_quantity }}</label>
@@ -32,7 +32,7 @@
 <div class="row2">
   <div>
     <label>{{ t.label_type }}</label>
-    <select name="type" id="wine_type">
+    <select name="type" id="wine_type" onchange="updateSparklingFields(); scheduleLotHint()">
       <option value="">{{ t.type_select_default }}</option>
       {% for wt in wine_types %}
       <option value="{{ wt }}">{{ wt | wine_type }}</option>
@@ -114,9 +114,23 @@
   </div>
 </div>
 
-<div>
-  <label>{{ t.label_alcohol_pct }}</label>
-  <input type="number" name="alcohol_pct" id="wine_alcohol_pct" min="0" max="25" step="0.1" placeholder="13.5">
+<div class="row2">
+  <div>
+    <label>{{ t.label_alcohol_pct }}</label>
+    <input type="number" name="alcohol_pct" id="wine_alcohol_pct" min="0" max="25" step="0.1" placeholder="13.5">
+  </div>
+  <div>
+    <label>{{ t.label_lot }}</label>
+    <input type="text" name="lot_code" id="wine_lot_code" maxlength="40" placeholder="{{ t.placeholder_lot }}" autocomplete="off" oninput="scheduleLotHint()">
+  </div>
+</div>
+{# What the lot code says about the bottling date, filled by updateLotHint() #}
+<div class="field-hint" id="lotHint" hidden></div>
+
+{# Only shown for sparkling wines, see updateSparklingFields() #}
+<div id="disgorgementRow" hidden>
+  <label>{{ t.label_disgorgement }}</label>
+  <input type="text" name="disgorgement" id="wine_disgorgement" maxlength="20" placeholder="{{ t.placeholder_disgorgement }}" autocomplete="off">
 </div>
 
 <div>

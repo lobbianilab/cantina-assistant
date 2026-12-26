@@ -60,30 +60,40 @@
 
     <!-- AI Panel (shown after clicking AI option) -->
     {% if ai_enabled %}
+    {# Photos are taken by ai-scan.js: front label, then back label on a phone #}
     <div id="aiStep" class="ai-step" style="display:none;">
-      <h3>{{ t.ai_step_title }}</h3>
-      <p>{{ t.ai_step_subtitle }}</p>
+      <h3 id="scanTitle">{{ t.ai_step_title }}</h3>
+      <p id="scanHint">{{ t.ai_step_subtitle }}</p>
+
+      <div class="scan-shots" id="scanShots" hidden></div>
+
+      <div class="scan-camera" id="scanCamera" hidden>
+        <video id="scanVideo" playsinline muted></video>
+        <button type="button" class="scan-shutter" id="scanShutter" onclick="scanShoot()"
+                title="{{ t.scan_shoot }}" aria-label="{{ t.scan_shoot }}"></button>
+      </div>
 
       <div class="ai-upload-area" id="aiUploadArea">
         <i class="lucide lucide-camera"></i>
-        <span>{{ t.ai_upload_btn }}</span>
-        <input type="file" accept="image/*" capture="environment" onchange="handleAiImage(this.files[0])">
+        <span id="scanUploadLabel">{{ t.ai_upload_btn }}</span>
+        <input type="file" id="scanFileInput" accept="image/*" capture="environment" onchange="scanFilesPicked(this)">
       </div>
 
-      <div class="ai-preview-wrap" id="aiPreviewWrap" style="display:none;">
-        <img id="aiPreviewImg" src="" alt="">
+      <div class="ai-btn-row" id="scanActions" hidden>
+        <button type="button" class="btn-submit" onclick="scanSkipBack()">{{ t.scan_skip_back }}</button>
       </div>
+      <button type="button" class="scan-source-btn" id="scanSourceBtn" onclick="scanToggleSource()" hidden></button>
 
-      <div class="ai-loading" id="aiLoading" style="display:none;">
+      <div class="ai-loading" id="aiLoading" hidden>
         <div class="ai-spinner"></div>
         <span>{{ t.ai_analyzing }}</span>
       </div>
 
-      <div id="aiError" style="display:none;">
+      <div id="aiError" hidden>
         <div class="ai-error-msg">{{ t.ai_error }}</div>
         <div class="ai-btn-row">
-          <button type="button" class="btn-cancel" onclick="aiRetry()">{{ t.ai_retry }}</button>
-          <button type="button" class="btn-cancel" onclick="aiChangePhoto()">{{ t.ai_change_photo }}</button>
+          <button type="button" class="btn-cancel" onclick="scanAnalyze()">{{ t.ai_retry }}</button>
+          <button type="button" class="btn-cancel" onclick="scanStart()">{{ t.ai_change_photo }}</button>
           <button type="button" class="btn-submit" onclick="skipToManual()">{{ t.ai_skip }}</button>
         </div>
       </div>
@@ -189,13 +199,13 @@ var MAX_PHOTOS = {{ max_photos }};
 </script>
 <script src="{{ ingress }}/static/wine-modal.js"></script>
 <script src="{{ ingress }}/static/photo-crop.js"></script>
+<script src="{{ ingress }}/static/ai-scan.js"></script>
 <script>
 // ── Wine Edit Modal JS ──────────────────────────────────────────────────────
 // These functions power the add/edit wine modal on all pages.
 
 var _editWineId = null;
 var AI_ENABLED = {{ 'true' if ai_enabled else 'false' }};
-var _aiLastFile = null;
 var _reloadMode = false;
 
 // Store original placeholders so we can hide them in edit mode
@@ -237,6 +247,10 @@ function openWineModal(id, wine) {
   document.getElementById('wine_grape').value = w.grape || '';
   document.getElementById('wine_bottle_format').value = w.bottle_format || '0.75';
   document.getElementById('wine_alcohol_pct').value = w.alcohol_pct || '';
+  document.getElementById('wine_lot_code').value = w.lot_code || '';
+  document.getElementById('wine_disgorgement').value = w.disgorgement || '';
+  updateSparklingFields();
+  updateLotHint();
   document.getElementById('wine_vivino_id').value = w.vivino_id || '';
   document.getElementById('wine_maturity_data').value = w.maturity_data ? JSON.stringify(w.maturity_data) : '';
   document.getElementById('wine_taste_profile').value = w.taste_profile ? JSON.stringify(w.taste_profile) : '';
@@ -287,6 +301,7 @@ function showSourceStep() {
   var vivinoStep = document.getElementById('vivinoStep');
   var formStep = document.getElementById('formStep');
   document.getElementById('wineModal').classList.remove('form-active');
+  scanStop();
   if (sourceStep) {
     sourceStep.style.display = '';
     var h3 = sourceStep.querySelector('.source-step-header h3');
@@ -327,13 +342,7 @@ function showAiPanel() {
   if (formStep) formStep.style.display = 'none';
   if (aiStep) {
     aiStep.style.display = '';
-    document.getElementById('aiUploadArea').style.display = '';
-    document.getElementById('aiPreviewWrap').style.display = 'none';
-    document.getElementById('aiLoading').style.display = 'none';
-    document.getElementById('aiError').style.display = 'none';
-    var aiFileInput = aiStep.querySelector('input[type=file]');
-    if (aiFileInput) aiFileInput.value = '';
-    _aiLastFile = null;
+    scanStart();
   }
   var submitBtn = document.getElementById('wineSubmitBtn');
   if (submitBtn) submitBtn.style.display = 'none';
@@ -344,6 +353,7 @@ function showVivinoPanel() {
   var aiStep = document.getElementById('aiStep');
   var vivinoStep = document.getElementById('vivinoStep');
   var formStep = document.getElementById('formStep');
+  scanStop();
   if (sourceStep) sourceStep.style.display = 'none';
   if (aiStep) aiStep.style.display = 'none';
   if (formStep) formStep.style.display = 'none';
@@ -366,6 +376,7 @@ function showFormStep() {
   var vivinoStep = document.getElementById('vivinoStep');
   var formStep = document.getElementById('formStep');
   document.getElementById('wineModal').classList.add('form-active');
+  scanStop();
   if (sourceStep) sourceStep.style.display = 'none';
   if (aiStep) aiStep.style.display = 'none';
   if (vivinoStep) vivinoStep.style.display = 'none';
@@ -544,50 +555,7 @@ function downloadVivinoImage(url) {
 
 // ── AI Functions ────────────────────────────────────────────────────────────
 
-function handleAiImage(file) {
-  if (!file) return;
-  _aiLastFile = file;
-
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    document.getElementById('aiPreviewImg').src = e.target.result;
-    document.getElementById('aiPreviewWrap').style.display = '';
-    document.getElementById('aiUploadArea').style.display = 'none';
-  };
-  reader.readAsDataURL(file);
-
-  startAiAnalysis(file);
-}
-
-function startAiAnalysis(file) {
-  document.getElementById('aiLoading').style.display = '';
-  document.getElementById('aiError').style.display = 'none';
-
-  var fd = new FormData();
-  fd.append('image', file);
-
-  fetch(INGRESS + '/api/analyze-wine', {
-    method: 'POST',
-    body: fd,
-    headers: { 'X-Requested-With': 'XMLHttpRequest' }
-  })
-  .then(function(r) { return r.json(); })
-  .then(function(data) {
-    document.getElementById('aiLoading').style.display = 'none';
-    if (data.image_filename) setAiPhoto(data.image_filename);
-
-    if (data.ok) {
-      populateFormFromAi(data.fields);
-    } else {
-      document.getElementById('aiError').style.display = '';
-    }
-  })
-  .catch(function() {
-    document.getElementById('aiLoading').style.display = 'none';
-    document.getElementById('aiError').style.display = '';
-  });
-}
-
+// The photos are taken and sent by ai-scan.js, which calls this with the answer.
 function populateFormFromAi(fields) {
   if (_reloadMode) { populateFormMerge(fields); return; }
   if (fields.name) document.getElementById('wine_name').value = fields.name;
@@ -602,6 +570,10 @@ function populateFormFromAi(fields) {
   if (fields.notes) document.getElementById('wine_notes').value = fields.notes;
   if (fields.bottle_format) document.getElementById('wine_bottle_format').value = fields.bottle_format;
   if (fields.alcohol_pct) document.getElementById('wine_alcohol_pct').value = fields.alcohol_pct;
+  if (fields.lot_code) document.getElementById('wine_lot_code').value = fields.lot_code;
+  if (fields.disgorgement) document.getElementById('wine_disgorgement').value = fields.disgorgement;
+  updateSparklingFields();
+  updateLotHint();
 
   // Enrichment fields - hidden inputs that persist to DB on submit
   if (fields.maturity_data) {
@@ -615,22 +587,6 @@ function populateFormFromAi(fields) {
   }
 
   showFormStep();
-}
-
-function aiRetry() {
-  if (_aiLastFile) {
-    startAiAnalysis(_aiLastFile);
-  }
-}
-
-function aiChangePhoto() {
-  document.getElementById('aiUploadArea').style.display = '';
-  document.getElementById('aiPreviewWrap').style.display = 'none';
-  document.getElementById('aiLoading').style.display = 'none';
-  document.getElementById('aiError').style.display = 'none';
-  var aiFileInput = document.querySelector('#aiStep input[type=file]');
-  if (aiFileInput) aiFileInput.value = '';
-  _aiLastFile = null;
 }
 
 // ── Form Merge (reload mode) ────────────────────────────────────────────────
@@ -653,6 +609,10 @@ function populateFormMerge(fields) {
   setIfEmpty('wine_drink_until', fields.drink_until);
   setIfEmpty('wine_notes', fields.notes);
   setIfEmpty('wine_alcohol_pct', fields.alcohol_pct);
+  setIfEmpty('wine_lot_code', fields.lot_code);
+  setIfEmpty('wine_disgorgement', fields.disgorgement);
+  updateSparklingFields();
+  updateLotHint();
   if (fields.bottle_format && fields.bottle_format != 0.75) {
     document.getElementById('wine_bottle_format').value = fields.bottle_format;
     filled++;
@@ -740,8 +700,14 @@ function setReloadLoading(on) {
 }
 
 function reloadViaAi() {
+  // Both labels if the photos say which they are, else the photo shown
   var photo = activeWinePhoto();
-  var imageFilename = photo ? photo.file : null;
+  var labels = ['front', 'back'].map(function(kind) {
+    return winePhotos.find(function(p) { return p.kind === kind; });
+  }).filter(Boolean);
+  if (!labels.length && photo) labels = [photo];
+  var imageFilenames = labels.map(function(p) { return p.file; });
+  var imageFilename = imageFilenames[0] || null;
 
   var context = {};
   var v;
@@ -763,6 +729,7 @@ function reloadViaAi() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       image_filename: imageFilename,
+      image_filenames: imageFilenames,
       wine_context: context
     })
   })
