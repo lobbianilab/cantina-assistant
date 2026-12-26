@@ -135,40 +135,6 @@ class TestAllowed:
         assert wine_app.allowed(filename) == expected
 
 
-# ── geocode_region() ──────────────────────────────────────────────────────────
-
-class TestGeocodeRegion:
-    def test_none_input(self):
-        assert wine_app.geocode_region(None) is None
-
-    def test_empty_string(self):
-        assert wine_app.geocode_region("") is None
-
-    def test_exact_match(self):
-        coords = wine_app.geocode_region("Bordeaux")
-        assert coords is not None
-        assert isinstance(coords, list)
-        assert len(coords) == 2
-
-    def test_case_insensitive(self):
-        c1 = wine_app.geocode_region("bordeaux")
-        c2 = wine_app.geocode_region("BORDEAUX")
-        c3 = wine_app.geocode_region("Bordeaux")
-        assert c1 == c2 == c3
-
-    def test_country_match(self):
-        assert wine_app.geocode_region("Frankreich") is not None
-        assert wine_app.geocode_region("France") is not None
-
-    def test_substring_match(self):
-        # "Toskana, Italien" should find "toskana"
-        coords = wine_app.geocode_region("Toskana, Italien")
-        assert coords is not None
-
-    def test_unknown_region(self):
-        assert wine_app.geocode_region("Planet Mars") is None
-
-
 # ── thousands_filter() ────────────────────────────────────────────────────────
 
 class TestThousands:

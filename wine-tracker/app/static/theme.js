@@ -205,6 +205,8 @@ function initSettingsControls() {
   if (se) se.checked = localStorage.getItem('wine-show-empty') === '1';
   var gv = document.getElementById('groupVintagesToggle');
   if (gv) gv.checked = localStorage.getItem('wine-group-vintages') === '1';
+  var originMap = localStorage.getItem('wine-origin-map') || 'auto';
+  document.querySelectorAll('input[name="originMap"]').forEach(function(r) { r.checked = (r.value === originMap); });
   initChatRecordingToggle();
 }
 
@@ -216,6 +218,11 @@ function setViewMode(mode) {
 function setAdvancedFilterDefault(enabled) {
   if (enabled) localStorage.setItem('wine-advanced-filter-default', '1');
   else localStorage.removeItem('wine-advanced-filter-default');
+}
+
+function setOriginMap(mode) {
+  localStorage.setItem('wine-origin-map', mode);
+  if (typeof window._onOriginMapChange === 'function') window._onOriginMapChange();
 }
 
 function setGroupVintages(enabled) {
@@ -893,7 +900,8 @@ function confirmImport() {
 }
 
 var PREF_KEYS = ['wine-theme', 'wine-theme-name', 'wineViewMode', 'wineTableSortCol',
-                 'wineTableSortAsc', 'wine-show-empty', 'wine-group-vintages', 'wine-advanced-filter-default',
+                 'wineTableSortAsc', 'wine-show-empty', 'wine-group-vintages', 'wine-origin-map',
+                 'wine-advanced-filter-default',
                  'chatEditWines', 'chatRecording'];
 var _prefSyncTimer = null;
 
