@@ -530,6 +530,7 @@ header {
 .card-body { padding: .75rem 1rem; }
 .card-name { font-weight: 700; font-size: 1rem; margin-bottom: .25rem;
              white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-vintage { display: none; } /* short vintage, grid view only */
 .card-meta { font-size: .8rem; color: var(--muted); display: flex; gap: .5rem; flex-wrap: wrap; }
 .card-meta span { background: var(--bg); padding: .1rem .4rem; border-radius: 4px; }
 
@@ -693,11 +694,14 @@ header {
   position: absolute; bottom: 0; left: 0; right: 0;
   background: linear-gradient(transparent, var(--overlay));
   padding: .5rem .6rem .4rem; color: #fff;
+  display: flex; align-items: baseline; gap: .35rem;
 }
 .view-grid .card { position: relative; }
 .view-grid .card-name {
   font-size: .8rem; color: #fff; margin-bottom: 0;
+  flex: 1; min-width: 0;
 }
+.view-grid .card-vintage { display: block; font-size: .7rem; opacity: .85; }
 .view-grid .card-meta { display: none; }
 .view-grid .card-extra { display: none; }
 .view-grid .card-notes { display: none; }
@@ -706,6 +710,8 @@ header {
   font-size: .7rem; padding: .1rem .4rem;
   top: .4rem; right: .4rem;
 }
+.view-grid .qty-num::before { content: "x "; }
+.view-grid .qty-unit { display: none; }
 .view-grid .ribbon {
   top: 12px; left: -38px; font-size: .65rem;
   width: 120px; padding: 2px 0;

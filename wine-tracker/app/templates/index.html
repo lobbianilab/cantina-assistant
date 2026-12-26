@@ -128,11 +128,12 @@
 
     <!-- Quantity badge -->
     <div class="qty-badge {% if w['quantity'] > 0 %}has{% endif %}"{% if not auth_readonly %} onclick="openQtyPopover(this, event)" tabindex="0" role="button"{% endif %}>
-      {{ w['quantity'] }} {{ t.bottle_abbr if w['quantity'] == 1 else t.bottles_abbr }}
+      <span class="qty-num">{{ w['quantity'] }}</span><span class="qty-unit"> {{ t.bottle_abbr if w['quantity'] == 1 else t.bottles_abbr }}</span>
     </div>
 
     <div class="card-body" onclick="viewFromCard(this)" tabindex="0" role="button">
       <div class="card-name" title="{{ w['name'] }}">{{ w['name'] }}</div>
+      {% if w['year'] %}<div class="card-vintage" title="{{ w['year'] }}">'{{ (w['year']|string)[-2:] }}</div>{% endif %}
       <div class="card-meta">
         <span>{{ w['year'] or '' }}</span>
         {% if w['producer'] %}<span>{{ w['producer'] }}</span>{% endif %}
@@ -968,6 +969,11 @@ function wineIcon(type) {
   return '<i class="lucide lucide-wine"></i>';
 }
 
+// The grid view shows "x 1": style.css hides the unit there
+function qtyBadgeHtml(qty) {
+  return '<span class="qty-num">' + qty + '</span><span class="qty-unit"> ' + (qty === 1 ? T.bottle_abbr : T.bottles_abbr) + '</span>';
+}
+
 function renderCard(w) {
   var stars = '';
   if (w.rating) {
@@ -1001,9 +1007,10 @@ function renderCard(w) {
 
   return ribbonHtml +
     '<div class="card-img' + (w.image ? ' shimmer' : '') + (w.cover_kind === 'bottle' ? ' is-bottle' : '') + '" onclick="cardImgClick(this)">' + imgHtml + '</div>' +
-    '<div class="qty-badge ' + (w.quantity > 0 ? 'has' : '') + '"' + (AUTH_READONLY ? '' : ' onclick="openQtyPopover(this, event)" tabindex="0" role="button"') + '>' + w.quantity + ' ' + (w.quantity === 1 ? T.bottle_abbr : T.bottles_abbr) + '</div>' +
+    '<div class="qty-badge ' + (w.quantity > 0 ? 'has' : '') + '"' + (AUTH_READONLY ? '' : ' onclick="openQtyPopover(this, event)" tabindex="0" role="button"') + '>' + qtyBadgeHtml(w.quantity) + '</div>' +
     '<div class="card-body" onclick="viewFromCard(this)" tabindex="0" role="button">' +
       '<div class="card-name" title="' + escapeHtml(w.name) + '">' + escapeHtml(w.name) + '</div>' +
+      (w.year ? '<div class="card-vintage" title="' + w.year + '">\'' + String(w.year).slice(-2) + '</div>' : '') +
       '<div class="card-meta">' + metaParts + '</div>' +
       stars +
       '<div class="card-extra">' + extra + '</div>' +
@@ -1094,7 +1101,7 @@ function changeQty(el, delta) {
 function applyQtyUI(card, qty) {
   card.dataset.quantity = qty;
   card.querySelector('.qty-display').textContent = qty;
-  card.querySelector('.qty-badge').textContent = qty + ' ' + (qty === 1 ? T.bottle_abbr : T.bottles_abbr);
+  card.querySelector('.qty-badge').innerHTML = qtyBadgeHtml(qty);
   card.querySelector('.qty-badge').classList.toggle('has', qty > 0);
   card.classList.toggle('empty', qty == 0);
   var tableRow = document.querySelector('#wineTable tr[data-card-id="' + card.dataset.id + '"]');
