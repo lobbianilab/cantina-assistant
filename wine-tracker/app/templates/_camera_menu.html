@@ -1,0 +1,54 @@
+{# Camera button with quick photo actions, and the cellar scan dialog.
+   Set `camera_menu` before the include for the small button with its menu
+   (wine list); without it only the scan dialog is rendered (map page).
+   Needs the T and INGRESS globals and theme.js. #}
+{% if not auth_readonly %}
+{% if camera_menu %}
+<button type="button" class="fab fab-camera" id="cameraFab" aria-haspopup="menu" aria-expanded="false"
+        aria-controls="cameraMenu" title="{{ t.camera_menu }}" aria-label="{{ t.camera_menu }}"
+        onclick="toggleCameraMenu(event)"><i class="lucide lucide-camera"></i></button>
+<div class="camera-menu" id="cameraMenu" role="menu" hidden>
+  <button type="button" class="camera-menu-item" role="menuitem" onclick="closeCameraMenu(); openCellarScan()">
+    <i class="lucide lucide-grid-3x3"></i>
+    <span><span class="camera-menu-label">{{ t.camera_scan_cellar }}</span><span class="camera-menu-hint">{{ t.camera_scan_cellar_hint }}</span></span>
+  </button>
+  {% if ai_enabled %}
+  <button type="button" class="camera-menu-item" role="menuitem" onclick="closeCameraMenu(); cameraNewWine()">
+    <i class="lucide lucide-wine"></i>
+    <span><span class="camera-menu-label">{{ t.camera_new_wine }}</span><span class="camera-menu-hint">{{ t.camera_new_wine_hint }}</span></span>
+  </button>
+  {% endif %}
+  {% if cellar_mapped %}
+  <a class="camera-menu-item" role="menuitem" href="{{ ingress }}/cellar">
+    <i class="lucide lucide-map-pin"></i>
+    <span><span class="camera-menu-label">{{ t.camera_open_map }}</span><span class="camera-menu-hint">{{ t.camera_open_map_hint }}</span></span>
+  </a>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="modal-overlay" id="scanModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="scanModalTitle">{{ t.camera_scan_cellar }}</span>
+      <button type="button" class="modal-close icon-btn" aria-label="{{ t.btn_close }}" onclick="closeCellarScan()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="scan-hint" id="scanHint">{{ t.cellar_scan_hint | replace('{n}', max_scan_photos) }}</p>
+      <div class="scan-photos" id="scanPhotos"></div>
+      <div class="scan-status" id="scanStatus" role="status" hidden>
+        <div class="ai-spinner"></div><span>{{ t.cellar_scan_busy }}</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-cancel" onclick="closeCellarScan()">{{ t.btn_cancel }}</button>
+      <button type="button" class="btn-submit" id="scanStartBtn" onclick="startCellarScan()" disabled>{{ t.cellar_scan_start }}</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="scanFileInput" accept="image/*" multiple hidden onchange="addScanPhotos(this)">
+<script>
+window.CAMERA = { ai: {{ ai_enabled | tojson }}, maxPhotos: {{ max_scan_photos }} };
+</script>
+<script src="{{ ingress }}/static/camera-menu.js"></script>
+{% endif %}

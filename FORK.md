@@ -6,6 +6,7 @@ Fork di [ha-wine-tracker](https://github.com/xenofex7/ha-wine-tracker) di xenofe
 
 - [PR 45](https://github.com/xenofex7/ha-wine-tracker/pull/45): più foto per vino, con tipo e copertina.
 - [PR 46](https://github.com/xenofex7/ha-wine-tracker/pull/46): l'import non confonde più le annate dello stesso vino.
+- Mappa della cantina (`/cellar`): scaffali, cantinette e casse come file di posti. Un tasto fotocamera sopra il "+" apre le azioni rapide; "Fotografa la cantina" ricava la mappa da 1-4 foto con una sola richiesta AI e collega ai vini solo le bottiglie di cui legge l'etichetta, le altre restano "non identificate" e si completano con un tocco. Modello dedicato opzionale (`scan_model`, `SCAN_MODEL`). Logica in `cellar_map.py`.
 - Nome, slug (`cantina_assistant`), porta (5052) e cartella dati (`/share/cantina-assistant`) propri, per convivere con l'originale in Home Assistant. I dati si portano di qua con export e import.
 
 `wine-tracker-dev/` è rimasta quella dell'originale: non contiene queste modifiche.

@@ -231,6 +231,16 @@ Named special cases remain: lightbox image `0 0 40px .6`, sommelier drawer `4px 
 - Table: TH `.75rem/600` uppercase `--muted`, row hover accent tint 8%, responsive column hiding (900/700/500).
 - Empty state: centered, icon 4rem, logo 96px opacity .5 - one class for all pages.
 
+### Cellar Map
+
+- **Camera button** (wine list): a second, smaller FAB above the add button - 44px circle on `--surface` with 1px `--border` and the icon in `--accent`, so the add button stays the one primary action. It opens a popover menu (popover recipe, z150) of photo actions: icon 1.25rem in `--accent`, label `.9rem/600`, one hint line `.75rem` in `--muted`. On the map page the camera is the primary FAB and starts the scan directly.
+- **Unit** (`.cellar-unit`): card recipe without hover lift; name `1rem/700`, below it kind and bottle count `.8rem` `--muted`; on the right the 38px photo thumbnail (r6, opens the lightbox) and the edit icon button.
+- **Rack**: one `--bg` bar (1px `--border`, r8) per row, as wide as its positions; positions are round buttons of 28-44px in a grid, so nine fit a 375px phone at 32px. Wider units scroll sideways.
+- **Position states** carry meaning by shape, not by color alone: empty = dashed outline at reduced opacity; unidentified bottle = `--empty` fill, solid `--muted` border, "?"; identified = fill in the wine type color with the wine's two initials (`#333` on light types, otherwise `#fff`) and a border mixed towards `--text` to reach 3:1 on `--bg`; guessed = the same with a dashed `--text` border and a "?" badge.
+- **Finding a bottle:** search field and legend rows dim every other position to 20% and ring the hits (2px `--surface` gap, 2px `--accent`); a sticky bar under the header names the wine and the count. The legend below each rack lists its wines with the same circle as the positions.
+- **Dialogs:** position and unit dialog are 480px modals; the wine picker groups by "read on the label", "not placed yet", "already on the map" (uppercase label recipe) and shows placed/stock per wine. Layout changes (rows, positions) sit in a closed `<details>`, since they are rare.
+- **Scan result:** toast with undo (8s) naming units, bottles and recognised bottles; the new units carry an `--accent` border until the next change.
+
 ### Statistics
 
 - **Scope:** every figure counts wines in stock only (`quantity > 0`). Wines at 0 keep their history but stay out of the numbers.
