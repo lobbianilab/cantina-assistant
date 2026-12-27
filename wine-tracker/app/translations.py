@@ -540,6 +540,9 @@ TRANSLATIONS = {
     "cellar_in_map": "Im Plan",
     "settings_ai_scan_model": "Modell für Kellerfotos (optional)",
     "settings_ai_scan_model_hint": "Eigenes Modell für die Auswertung der Kellerfotos; leer = gleiches Modell wie für die Etiketten-Erkennung. Bei OpenRouter bewährt: moonshotai/kimi-k3.2-flash.",
+    "settings_ai_web_search": "Websuche für Rebsorten",
+    "settings_ai_web_search_hint": "Nennt das Etikett keine Rebsorten, werden sie nach dem Scan im Web gesucht. Nur mit OpenRouter; jede Suche kostet etwa 0,1 Cent Guthaben.",
+    "ai_web_filled": "Rebsorten per Websuche gefunden",
 },
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1066,6 +1069,9 @@ TRANSLATIONS = {
     "cellar_in_map": "On the map",
     "settings_ai_scan_model": "Cellar photo model (optional)",
     "settings_ai_scan_model_hint": "Separate model for scanning cellar photos; empty = same model as label recognition. Works well on OpenRouter: moonshotai/kimi-k3.2-flash.",
+    "settings_ai_web_search": "Web search for grape varieties",
+    "settings_ai_web_search_hint": "When the label does not name the grape varieties, they are looked up on the web after the scan. OpenRouter only; each search costs about 0.1 cent of credit.",
+    "ai_web_filled": "Grape varieties found by web search",
 },
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1592,6 +1598,9 @@ TRANSLATIONS = {
     "cellar_in_map": "Sur le plan",
     "settings_ai_scan_model": "Modèle pour les photos de cave (optionnel)",
     "settings_ai_scan_model_hint": "Modèle distinct pour l'analyse des photos de cave ; vide = même modèle que la reconnaissance d'étiquettes. Sur OpenRouter, moonshotai/kimi-k3.2-flash fonctionne bien.",
+    "settings_ai_web_search": "Recherche web des cépages",
+    "settings_ai_web_search_hint": "Si l'étiquette n'indique pas les cépages, ils sont cherchés sur le web après le scan. Uniquement avec OpenRouter ; chaque recherche coûte environ 0,1 centime de crédit.",
+    "ai_web_filled": "Cépages trouvés par recherche web",
 },
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -2118,6 +2127,9 @@ TRANSLATIONS = {
     "cellar_in_map": "In mappa",
     "settings_ai_scan_model": "Modello per le foto della cantina (opzionale)",
     "settings_ai_scan_model_hint": "Modello separato per la scansione delle foto della cantina; vuoto = stesso modello del riconoscimento etichette. Su OpenRouter funziona bene moonshotai/kimi-k3.2-flash.",
+    "settings_ai_web_search": "Ricerca web dei vitigni",
+    "settings_ai_web_search_hint": "Se l'etichetta non indica i vitigni, dopo la scansione vengono cercati sul web. Solo con OpenRouter; ogni ricerca costa circa 0,1 centesimi di credito.",
+    "ai_web_filled": "Vitigni trovati con la ricerca web",
 },
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -2644,6 +2656,9 @@ TRANSLATIONS = {
     "cellar_in_map": "En el mapa",
     "settings_ai_scan_model": "Modelo para fotos de la bodega (opcional)",
     "settings_ai_scan_model_hint": "Modelo aparte para analizar las fotos de la bodega; vacío = mismo modelo que el reconocimiento de etiquetas. En OpenRouter funciona bien moonshotai/kimi-k3.2-flash.",
+    "settings_ai_web_search": "Búsqueda web de las uvas",
+    "settings_ai_web_search_hint": "Si la etiqueta no indica las variedades de uva, se buscan en la web tras el escaneo. Solo con OpenRouter; cada búsqueda cuesta unos 0,1 céntimos de crédito.",
+    "ai_web_filled": "Variedades de uva encontradas en la web",
 },
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -3170,6 +3185,9 @@ TRANSLATIONS = {
     "cellar_in_map": "No mapa",
     "settings_ai_scan_model": "Modelo para fotos da adega (opcional)",
     "settings_ai_scan_model_hint": "Modelo separado para analisar as fotos da adega; vazio = mesmo modelo do reconhecimento de rótulos. No OpenRouter funciona bem moonshotai/kimi-k3.2-flash.",
+    "settings_ai_web_search": "Pesquisa web das castas",
+    "settings_ai_web_search_hint": "Se o rótulo não indicar as castas, são procuradas na web depois da leitura. Só com OpenRouter; cada pesquisa custa cerca de 0,1 cêntimos de crédito.",
+    "ai_web_filled": "Castas encontradas por pesquisa web",
 },
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -3696,6 +3714,9 @@ TRANSLATIONS = {
     "cellar_in_map": "Op het plan",
     "settings_ai_scan_model": "Model voor kelderfoto's (optioneel)",
     "settings_ai_scan_model_hint": "Apart model voor het scannen van kelderfoto's; leeg = hetzelfde model als de etiketherkenning. Bij OpenRouter werkt moonshotai/kimi-k3.2-flash goed.",
+    "settings_ai_web_search": "Druivenrassen opzoeken op het web",
+    "settings_ai_web_search_hint": "Als het etiket geen druivenrassen noemt, worden ze na de scan op het web opgezocht. Alleen met OpenRouter; elke zoekopdracht kost ongeveer 0,1 cent tegoed.",
+    "ai_web_filled": "Druivenrassen gevonden via het web",
 },
 
 }  # end TRANSLATIONS

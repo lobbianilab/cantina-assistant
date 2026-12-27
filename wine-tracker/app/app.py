@@ -76,7 +76,7 @@ warn_missing_secret_key()
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", "/data/options.json")
 
 AI_SETTING_KEYS = {
-    "ai_provider", "chat_model", "scan_model", "ollama_host",
+    "ai_provider", "chat_model", "scan_model", "ai_web_search", "ollama_host",
     "anthropic_api_key", "anthropic_model",
     "openai_api_key", "openai_model",
     "openrouter_api_key", "openrouter_model",
@@ -139,6 +139,7 @@ def load_options():
         "OPENAI_COMPATIBLE_MODEL": "openai_compatible_model",
         "CHAT_MODEL": "chat_model",
         "SCAN_MODEL": "scan_model",
+        "AI_WEB_SEARCH": "ai_web_search",
     }
     for env_key, opt_key in env_map.items():
         val = os.environ.get(env_key)
@@ -1735,6 +1736,10 @@ _AI_OPENAI_COMPAT = {
         "token_kwarg": "max_completion_tokens",
         # Ignored by OpenRouter for models without reasoning
         "fast_body": {"reasoning": {"effort": "low"}},
+        # One web search per request, results handed to the model. "parallel"
+        # in "fast" mode costs about a seventh of the default engine and gave
+        # the same right answers on the sample wines.
+        "web_body": {"plugins": [{"id": "web", "engine": "parallel", "mode": "fast", "max_results": 3}]},
     },
     "openai_compatible": {
         "key_opt": "openai_compatible_api_key", "model_opt": "openai_compatible_model",
@@ -1812,14 +1817,15 @@ def _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type, extra_
 
 
 def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type,
-                           extra_images=(), fast=False, temperature=None):
+                           extra_images=(), fast=False, temperature=None, web=False):
     """Call an OpenAI-compatible API, parameterized by _AI_OPENAI_COMPAT.
 
     `fast` asks for little reasoning where the provider has a tested way to
     say so: reading a label needs none, and reasoning models otherwise take
     several times as long and can use up the output limit before answering.
     `temperature` is only passed on together with that, since some providers
-    reject it.
+    reject it. `web` lets the provider search the web for the request, where
+    it has a tested way to do so.
     """
     from openai import OpenAI
     cfg = _AI_OPENAI_COMPAT[provider]
@@ -1845,6 +1851,8 @@ def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, m
         extra["extra_body"] = cfg["fast_body"]
         if temperature is not None:
             extra["temperature"] = temperature
+    if web and "web_body" in cfg:
+        extra["extra_body"] = {**extra.get("extra_body", {}), **cfg["web_body"]}
     response = client.chat.completions.create(
         model=model,
         messages=messages,
@@ -1855,7 +1863,7 @@ def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, m
 
 
 def _call_ai(provider, messages, system_prompt, opts, image_b64=None, media_type=None,
-             extra_images=(), fast=False, temperature=None):
+             extra_images=(), fast=False, temperature=None, web=False):
     """Dispatch a chat-shaped request to the configured AI provider."""
     if provider == "anthropic":
         return _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type, extra_images)
@@ -1863,7 +1871,7 @@ def _call_ai(provider, messages, system_prompt, opts, image_b64=None, media_type
         return _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type, extra_images)
     if provider in _AI_OPENAI_COMPAT:
         return _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type,
-                                      extra_images, fast, temperature)
+                                      extra_images, fast, temperature, web)
     raise ValueError(f"Unknown AI provider: {provider}")
 
 
@@ -1923,6 +1931,56 @@ def _build_wine_cellar_context(fields=CHAT_WINE_FIELDS):
     return "\n".join(lines), len(wines)
 
 # ── AI Wine Label Analysis ───────────────────────────────────────────────────
+
+_WINE_TYPE_WORDS = {
+    "Rotwein": "red wine", "Weisswein": "white wine", "Rosé": "rosé wine", "Schaumwein": "sparkling wine",
+    "Dessertwein": "dessert wine", "Likörwein": "fortified wine",
+}
+
+
+def web_search_enabled(opts):
+    """Whether scans may look up missing facts on the web (OpenRouter only)."""
+    provider = opts.get("ai_provider", "none").strip().lower()
+    wanted = str(opts.get("ai_web_search", "")).strip().lower() in ("on", "1", "true", "yes")
+    return wanted and "web_body" in _AI_OPENAI_COMPAT.get(provider, {})
+
+
+def _web_grape_lookup(opts, fields):
+    """Grape varieties of a scanned wine as found on the web, or None."""
+    label = ", ".join(str(part) for part in (
+        fields.get("name"), fields.get("producer"), fields.get("region"),
+        _WINE_TYPE_WORDS.get(fields.get("wine_type")),
+    ) if part)
+    prompt = f"""Wine as read on its label: {label}
+Search the web for this exact wine and return ONLY JSON: {{"grape": "grape varieties, comma separated, or null", "found": true|false}}
+- Use only what the search results say about this exact wine from this producer. "found" is true only if they do.
+- If the results do not cover it, return null and "found": false. Never guess from the name or the denomination."""
+    provider = opts.get("ai_provider", "none").strip().lower()
+    raw = _call_ai(provider, [{"role": "user", "content": prompt}], None, opts, fast=True, web=True)
+    answer = _parse_ai_json(raw)
+    grape = answer.get("grape") if isinstance(answer, dict) and answer.get("found") is True else None
+    return grape.strip()[:120] if isinstance(grape, str) and grape.strip() else None
+
+
+def complete_from_web(opts, fields):
+    """Fill what a label scan left open from a web search; returns the filled field names.
+
+    Only the grape varieties: labels often leave them out and the model does
+    not know lesser wines, while the producer's page usually tells. Off unless
+    switched on in the AI settings; a failed search never fails the scan.
+    """
+    if not web_search_enabled(opts) or fields.get("grape") or not fields.get("name"):
+        return []
+    try:
+        grape = _web_grape_lookup(opts, fields)
+    except Exception:
+        app.logger.exception("Web search for the grape varieties failed")
+        return []
+    if not grape:
+        return []
+    fields["grape"] = grape
+    return ["grape"]
+
 
 _ROTATIONS = {90: "ROTATE_270", 180: "ROTATE_180", 270: "ROTATE_90"}   # clockwise -> PIL
 
@@ -1988,7 +2046,8 @@ def analyze_wine():
     try:
         fields = _analyze_wine_from_context(opts, image_b64, media_type, {}, extra_images=loaded[1:])
         apply_photo_hints(images, fields.pop("photos", None))
-        return jsonify({"ok": True, "fields": fields, **photos})
+        web_filled = complete_from_web(opts, fields)
+        return jsonify({"ok": True, "fields": fields, "web_filled": web_filled, **photos})
 
     except json.JSONDecodeError:
         app.logger.exception("AI analyze-wine JSON parse error")
@@ -2439,6 +2498,16 @@ def _load_image_b64(image_filename):
     return image_b64, media_type
 
 
+def _parse_ai_json(raw):
+    """JSON of an AI answer, with or without a markdown fence around it."""
+    raw = (raw or "").strip()       # some models answer without any text
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[-1]
+        if raw.endswith("```"):
+            raw = raw[:-3].strip()
+    return json.loads(raw)
+
+
 def _clean_label_fields(fields):
     """Tidy the values the AI copied from the label; drops what cannot be right."""
     lot = fields.get("lot_code")
@@ -2502,14 +2571,7 @@ def _analyze_wine_from_context(opts, image_b64, media_type, wine_context, extra_
         raw = _call_ai_single(provider, image_b64, media_type, prompt, opts, extra_images=extra_images)
     else:
         raw = _call_ai_single(provider, image_b64, media_type, prompt, opts)
-    raw = (raw or "").strip()       # some models answer without any text
-
-    if raw.startswith("```"):
-        raw = raw.split("\n", 1)[-1]
-        if raw.endswith("```"):
-            raw = raw[:-3].strip()
-
-    fields = json.loads(raw)
+    fields = _parse_ai_json(raw)
 
     if fields.get("wine_type") and fields["wine_type"] not in WINE_TYPES:
         fields["wine_type"] = ""
@@ -2582,6 +2644,7 @@ def reanalyze_wine():
         fields = _analyze_wine_from_context(opts, image_b64, media_type, wine_context,
                                             extra_images=loaded[1:])
         fields.pop("photos", None)
+        complete_from_web(opts, fields)
         return jsonify({"ok": True, "fields": fields})
 
     except json.JSONDecodeError:
@@ -2752,6 +2815,7 @@ def api_ai_settings_get():
         "ai_provider": opts.get("ai_provider", "none"),
         "chat_model": opts.get("chat_model", ""),
         "scan_model": opts.get("scan_model", ""),
+        "ai_web_search": "on" if web_search_enabled({**opts, "ai_provider": "openrouter"}) else "",
         "ollama_host": opts.get("ollama_host", ""),
         "openai_compatible_base_url": opts.get("openai_compatible_base_url", ""),
     }
