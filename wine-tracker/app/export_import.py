@@ -6,6 +6,7 @@ Export format: a ZIP archive containing
     wines.json      - authoritative wine data (all DB columns)
     wines.csv       - flat, human-readable view (for spreadsheet apps)
     timeline.json   - timeline entries (referenced by original wine id)
+    cellar.json     - cellar map: racks and the wine (original id) in each place
     images/         - photo files (filenames match the `images` column)
 
 The JSON is the source of truth on re-import; the CSV is informational
@@ -18,11 +19,13 @@ import csv
 import io
 import json
 import os
+import sqlite3
 import zipfile
 from datetime import datetime, timezone
 from typing import Iterable
 
-from wine_images import MAX_IMAGES, image_columns, limit_images, load_images
+import cellar_map
+from wine_images import MAX_IMAGES, image_columns, limit_images, load_images, safe_upload_ref
 
 
 # Bumped when the export format changes in a backwards-incompatible way.
@@ -95,6 +98,7 @@ def _build_readme(manifest: dict) -> str:
     exported_at = manifest.get("exported_at", "unknown")
     wine_count = manifest.get("wine_count", 0)
     timeline_count = manifest.get("timeline_count", 0)
+    cellar_unit_count = manifest.get("cellar_unit_count", 0)
     app_version = manifest.get("app_version", "unknown")
     schema_version = manifest.get("schema_version", SCHEMA_VERSION)
 
@@ -104,7 +108,7 @@ def _build_readme(manifest: dict) -> str:
 **Exported:** {exported_at}
 **App version:** {app_version}
 **Schema version:** {schema_version}
-**Wines:** {wine_count} | **Timeline entries:** {timeline_count}
+**Wines:** {wine_count} | **Timeline entries:** {timeline_count} | **Cellar map units:** {cellar_unit_count}
 
 ---
 
@@ -117,7 +121,8 @@ def _build_readme(manifest: dict) -> str:
 | `wines.json` | **Authoritative** wine data - all {len(WINE_COLUMNS)} columns, used for re-import |
 | `wines.csv` | Human-readable subset ({len(CSV_COLUMNS)} columns) for Excel / Numbers / Sheets |
 | `timeline.json` | Drink/add history entries, referenced by original wine ID |
-| `images/` | All wine photos (filenames match the `images` field in wines.json) |
+| `cellar.json` | Cellar map: racks, fridges and cases with the wine in each place |
+| `images/` | All wine photos (filenames match the `images` field in wines.json) and the photos of the cellar map |
 
 > **Import note:** `wines.json` is the source of truth. The CSV is informational only
 > and is ignored during import. Missing images are silently skipped on restore.
@@ -170,12 +175,24 @@ def _build_readme(manifest: dict) -> str:
 
 ---
 
+## cellar.json - field reference
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `name` | string | Name of the unit |
+| `kind` | string | One of `rack`, `fridge`, `shelf`, `case`, `other` |
+| `photo` | string | Photo of the unit (file lives in `images/`) |
+| `rows` | array | Rows of places, top to bottom: `null` is free, an object is a bottle with `wine` (references `id` in wines.json) and `text` (what the label says) |
+
+---
+
 ## How to re-import
 
 Open the Wine Tracker app → **Settings → Import** and upload this ZIP file.
 You will see a preview of all wines and can choose to skip or overwrite duplicates.
 Duplicates have the same `year` and either the same `vivino_id` or the same `name`.
 A wine without a year only matches another wine without a year.
+Units of the cellar map are duplicates if they have the same `name` and `kind`; the same choice applies to them.
 """
 
 
@@ -186,6 +203,24 @@ def _wines_to_csv(wines: Iterable[dict]) -> str:
     for w in wines:
         writer.writerow({k: (w.get(k) if w.get(k) is not None else "") for k in CSV_COLUMNS})
     return buf.getvalue()
+
+
+def _cellar_units(db) -> list[dict]:
+    """The cellar map in display order, empty for databases without one."""
+    try:
+        rows = db.execute("SELECT name, kind, photo, layout FROM cellar_units ORDER BY position, id").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    wine_ids = {r[0] for r in db.execute("SELECT id FROM wines")}
+    units = []
+    for row in rows:
+        try:
+            layout = json.loads(row["layout"])
+            layout = cellar_map.forget_missing_wines(layout, wine_ids)
+        except (TypeError, ValueError, AttributeError):
+            continue
+        units.append({"name": row["name"], "kind": row["kind"], "photo": row["photo"], "rows": layout})
+    return units
 
 
 def build_export_zip(db, upload_dir: str, app_version: str = "") -> bytes:
@@ -216,12 +251,15 @@ def build_export_zip(db, upload_dir: str, app_version: str = "") -> bytes:
         # Older DBs may not have the timeline table.
         timeline = []
 
+    cellar_units = _cellar_units(db)
+
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "app_version": app_version,
         "wine_count": len(wines),
         "timeline_count": len(timeline),
+        "cellar_unit_count": len(cellar_units),
     }
 
     buf = io.BytesIO()
@@ -230,19 +268,16 @@ def build_export_zip(db, upload_dir: str, app_version: str = "") -> bytes:
         zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
         zf.writestr("wines.json", json.dumps(wines, indent=2, ensure_ascii=False, default=str))
         zf.writestr("timeline.json", json.dumps(timeline, indent=2, ensure_ascii=False, default=str))
+        zf.writestr("cellar.json", json.dumps(cellar_units, indent=2, ensure_ascii=False))
         zf.writestr("wines.csv", _wines_to_csv(wines))
 
         # Deduplicate image filenames so we don't add the same file twice.
-        seen: set[str] = set()
-        for w in wines:
-            for image in load_images(w):
-                img = image["file"]
-                if img in seen:
-                    continue
-                seen.add(img)
-                src = os.path.join(upload_dir, img)
-                if os.path.isfile(src):
-                    zf.write(src, arcname=f"images/{img}")
+        files = [image["file"] for w in wines for image in load_images(w)]
+        files += [unit["photo"] for unit in cellar_units if unit["photo"]]
+        for img in dict.fromkeys(files):
+            src = os.path.join(upload_dir, img)
+            if os.path.isfile(src):
+                zf.write(src, arcname=f"images/{img}")
             # Missing images are silently skipped - the JSON still references
             # the filename so the user sees what's missing after a restore.
 
@@ -372,6 +407,74 @@ def _parse_csv(text: str) -> list[dict]:
     return wines
 
 
+def _parse_cellar(raw) -> list[dict]:
+    """The usable units of cellar.json; a damaged map never blocks the wines."""
+    units = []
+    for unit in raw if isinstance(raw, list) else []:
+        if not isinstance(unit, dict) or not isinstance(unit.get("rows"), list):
+            continue
+        name = " ".join(str(unit.get("name") or "").split())[:cellar_map.MAX_NAME_LENGTH]
+        if name:
+            units.append({
+                "name": name,
+                "kind": unit["kind"] if unit.get("kind") in cellar_map.KINDS else "rack",
+                "photo": safe_upload_ref(unit.get("photo")) or None,
+                "rows": unit["rows"],
+            })
+    return units
+
+
+def match_cellar_units(units: list[dict], db) -> list[int | None]:
+    """Id of the existing unit with the same name and kind, parallel to ``units``.
+
+    Each existing unit is matched once, so two units of the same name stay two.
+    """
+    existing: dict[tuple[str, str], list[int]] = {}
+    if units:
+        for row in db.execute("SELECT id, name, kind FROM cellar_units ORDER BY position, id"):
+            existing.setdefault((_normalize_name(row["name"]), row["kind"]), []).append(row["id"])
+    result = []
+    for unit in units:
+        ids = existing.get((_normalize_name(unit["name"]), unit["kind"]))
+        result.append(ids.pop(0) if ids else None)
+    return result
+
+
+def _apply_cellar(units: list[dict], id_map: dict, db, upload_dir: str, strategy: str) -> dict:
+    """Restore the cellar map, pointing its places at the wines' ids in this database."""
+    counts = {"cellar_inserted": 0, "cellar_updated": 0, "cellar_skipped": 0}
+    wine_ids = set(id_map.values())
+    now = datetime.now().isoformat()
+    for unit, existing_id in zip(units, match_cellar_units(units, db)):
+        if existing_id is not None and strategy == "skip":
+            counts["cellar_skipped"] += 1
+            continue
+        try:
+            # A wine that is not in the backup must not keep its old id: here
+            # that id may be another wine. Its bottle stays, unidentified.
+            rows = cellar_map.clean_rows([
+                [{**slot, "wine": id_map.get(slot.get("wine"))} if isinstance(slot, dict) else slot for slot in row]
+                for row in unit["rows"]
+            ], wine_ids)
+        except (TypeError, ValueError):
+            continue
+        photo = unit["photo"]
+        if photo and not os.path.isfile(os.path.join(upload_dir, photo)):
+            photo = None
+        layout = json.dumps(rows)
+        if existing_id is not None:
+            db.execute("UPDATE cellar_units SET photo=?, layout=?, updated=? WHERE id=?",
+                       (photo, layout, now, existing_id))
+            counts["cellar_updated"] += 1
+        else:
+            db.execute(
+                "INSERT INTO cellar_units (name, kind, position, photo, layout, created, updated) "
+                "SELECT ?, ?, COALESCE(MAX(position), 0) + 1, ?, ?, ?, ? FROM cellar_units",
+                (unit["name"], unit["kind"], photo, layout, now, now))
+            counts["cellar_inserted"] += 1
+    return counts
+
+
 def parse_import_file(data: bytes, filename: str = "") -> dict:
     """Parse a ZIP or CSV payload into a normalized import structure.
 
@@ -380,6 +483,7 @@ def parse_import_file(data: bytes, filename: str = "") -> dict:
         schema_version  - int (0 for CSV)
         wines           - list of normalized wine dicts (no id)
         timeline        - list of timeline entries (empty for CSV)
+        cellar          - list of cellar map units (empty for CSV and older backups)
         images          - dict {filename: bytes}
         original_ids    - list of original wine ids, parallel to ``wines``
                           (used only for timeline re-linking on apply)
@@ -421,6 +525,13 @@ def parse_import_file(data: bytes, filename: str = "") -> dict:
             except json.JSONDecodeError:
                 timeline = []
 
+        cellar = []
+        if "cellar.json" in names:
+            try:
+                cellar = _parse_cellar(json.loads(zf.read("cellar.json")))
+            except json.JSONDecodeError:
+                cellar = []
+
         images: dict[str, bytes] = {}
         for entry in names:
             if entry.startswith("images/") and not entry.endswith("/"):
@@ -433,6 +544,7 @@ def parse_import_file(data: bytes, filename: str = "") -> dict:
             "schema_version": schema_version,
             "wines": wines,
             "timeline": timeline,
+            "cellar": cellar,
             "images": images,
             "original_ids": original_ids,
         }
@@ -455,6 +567,7 @@ def parse_import_file(data: bytes, filename: str = "") -> dict:
         "schema_version": 0,
         "wines": wines,
         "timeline": [],
+        "cellar": [],
         "images": {},
         "original_ids": [None] * len(wines),
     }
@@ -523,7 +636,8 @@ def apply_import(parsed: dict, matches: list[dict], db, upload_dir: str,
         ``"skip"``  - keep existing duplicates, insert only new wines
         ``"overwrite"`` - update existing duplicates, insert new wines
 
-    Returns a summary dict: ``{"inserted": N, "updated": N, "skipped": N}``.
+    Returns a summary dict: ``{"inserted": N, "updated": N, "skipped": N}``
+    plus the same counts for the cellar map as ``cellar_inserted`` etc.
     """
     if strategy not in ("skip", "overwrite"):
         raise ValueError(f"Unknown strategy: {strategy!r}")
@@ -617,5 +731,7 @@ def apply_import(parsed: dict, matches: list[dict], db, upload_dir: str,
             (new_id, action, 1 if quantity is None else quantity, timestamp, wine_name),
         )
 
+    cellar_counts = _apply_cellar(parsed.get("cellar") or [], id_map, db, upload_dir, strategy)
+
     db.commit()
-    return {"inserted": inserted, "updated": updated, "skipped": skipped}
+    return {"inserted": inserted, "updated": updated, "skipped": skipped, **cellar_counts}

@@ -13,7 +13,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from translations import TRANSLATIONS
 from export_import import (
     WINE_COLUMNS, build_export_zip, export_filename,
-    parse_import_file, match_wines, apply_import, ImportError as WineImportError,
+    parse_import_file, match_cellar_units, match_wines, apply_import, ImportError as WineImportError,
 )
 from wine_images import (
     ALLOWED_EXT, COVER_PRECEDENCE, MAX_IMAGES, clean_images, cover_image,
@@ -1653,6 +1653,8 @@ def import_preview():
             "new": len(new_items),
             "duplicates": len(duplicates),
             "images": len(parsed.get("images") or {}),
+            "cellar_units": len(parsed["cellar"]),
+            "cellar_duplicates": sum(i is not None for i in match_cellar_units(parsed["cellar"], get_db())),
         },
         "new": new_items[:500],  # cap for payload size
         "duplicates": duplicates[:500],

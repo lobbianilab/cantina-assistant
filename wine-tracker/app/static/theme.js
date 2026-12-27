@@ -863,6 +863,8 @@ function _renderImportPreview(data) {
   document.getElementById('importCountNew').textContent = c.new || 0;
   document.getElementById('importCountDup').textContent = c.duplicates || 0;
   document.getElementById('importCountTotal').textContent = c.total || 0;
+  document.getElementById('importCountCellar').textContent = c.cellar_units || 0;
+  document.getElementById('importCellarChip').style.display = c.cellar_units ? '' : 'none';
   document.getElementById('importNewCountInline').textContent = c.new || 0;
   document.getElementById('importDupCountInline').textContent = c.duplicates || 0;
 
@@ -883,7 +885,7 @@ function _renderImportPreview(data) {
   });
 
   // If no duplicates, hide strategy block (nothing to choose).
-  var hasDups = (c.duplicates || 0) > 0;
+  var hasDups = (c.duplicates || 0) + (c.cellar_duplicates || 0) > 0;
   var block = document.getElementById('importStrategyBlock');
   if (block) block.style.display = hasDups ? '' : 'none';
 }

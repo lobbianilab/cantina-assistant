@@ -686,6 +686,126 @@ class TestImportRoutes:
         assert entry["wine_name"] == "Old Backup Wine"
 
 
+# ── Cellar map ────────────────────────────────────────────────────────────────
+
+class TestCellarMapBackup:
+    PHOTO = "rack.jpg"
+
+    def _add(self, client, name, year=2020):
+        return client.post("/add", data={"name": name, "year": year, "type": "Rotwein", "quantity": 2},
+                           headers=AJAX).get_json()["wine"]["id"]
+
+    def _unit(self, client, db, wine_id, name="Rack"):
+        unit_id = client.post("/api/cellar/units", json={"name": name, "kind": "fridge", "rows": 1, "cols": 3}
+                              ).get_json()["id"]
+        client.put(f"/api/cellar/units/{unit_id}", json={
+            "rows": [[{"wine": wine_id, "by": "user"}, {"text": "UNREAD"}, None]]})
+        return unit_id
+
+    def _units(self, client):
+        return client.get("/api/cellar").get_json()["units"]
+
+    def _wipe(self, db):
+        for table in ("wines", "timeline", "cellar_units"):
+            db.execute(f"DELETE FROM {table}")
+        db.commit()
+
+    def _import(self, client, payload, strategy="skip"):
+        preview = client.post("/import/preview", data={"file": (io.BytesIO(payload), "b.zip")},
+                              content_type="multipart/form-data", headers=AJAX).get_json()
+        return preview["counts"], client.post(
+            "/import/commit", json={"token": preview["token"], "strategy": strategy}).get_json()
+
+    def _repack(self, payload, **files):
+        out = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(payload)) as src, zipfile.ZipFile(out, "w") as dst:
+            for name in src.namelist():
+                key = name.replace(".json", "")
+                if key not in files:
+                    dst.writestr(name, src.read(name))
+                elif files[key] is not None:
+                    dst.writestr(name, files[key])
+        return out.getvalue()
+
+    def test_round_trip_with_new_wine_ids_and_photo(self, client, db):
+        import app as wine_app
+        path = os.path.join(wine_app.UPLOAD_DIR, self.PHOTO)
+        with open(path, "wb") as f:
+            f.write(b"photo")
+        old = self._add(client, "Barolo")
+        self._unit(client, db, old)
+        db.execute("UPDATE cellar_units SET photo=?", (self.PHOTO,))
+        db.commit()
+        payload = client.get("/export").data
+        manifest = json.loads(zipfile.ZipFile(io.BytesIO(payload)).read("manifest.json"))
+        assert manifest["cellar_unit_count"] == 1 and manifest["schema_version"] == 1
+
+        self._wipe(db)
+        os.remove(path)
+        for i in range(3):                       # shifts the ids of the restored wines
+            self._add(client, f"Other {i}")
+        counts, result = self._import(client, payload)
+        assert counts["cellar_units"] == 1 and counts["cellar_duplicates"] == 0
+        assert result["cellar_inserted"] == 1
+        new = db.execute("SELECT id FROM wines WHERE name='Barolo'").fetchone()[0]
+        assert new != old
+        unit = self._units(client)[0]
+        assert (unit["name"], unit["kind"], unit["photo"]) == ("Rack", "fridge", self.PHOTO)
+        assert unit["rows"] == [[{"wine": new, "by": "user"}, {"text": "UNREAD"}, None]]
+        assert os.path.isfile(path)
+
+    def test_existing_unit_is_kept_or_overwritten(self, client, db):
+        wine = self._add(client, "Barolo")
+        unit = self._unit(client, db, wine)
+        payload = client.get("/export").data
+        client.put(f"/api/cellar/units/{unit}", json={"rows": [[None, None]]})
+
+        counts, result = self._import(client, payload, "skip")
+        assert counts["cellar_duplicates"] == 1 and result["cellar_skipped"] == 1
+        assert self._units(client)[0]["rows"] == [[None, None]]
+
+        _, result = self._import(client, payload, "overwrite")
+        assert result["cellar_updated"] == 1
+        units = self._units(client)
+        assert [u["id"] for u in units] == [unit] and units[0]["rows"][0][0]["wine"] == wine
+
+    def test_units_of_the_same_name_stay_apart(self, client, db):
+        wine = self._add(client, "Barolo")
+        self._unit(client, db, wine)
+        self._unit(client, db, wine)
+        payload = client.get("/export").data
+        assert self._import(client, payload)[1]["cellar_skipped"] == 2
+        self._wipe(db)
+        assert self._import(client, payload)[1]["cellar_inserted"] == 2
+
+    def test_place_never_points_at_a_wine_outside_the_backup(self, client, db):
+        wine = self._add(client, "Barolo")
+        self._unit(client, db, wine)
+        payload = self._repack(client.get("/export").data, wines="[]")
+        db.execute("DELETE FROM cellar_units")
+        db.commit()
+        self._import(client, payload)            # the id still exists, but as an unrelated wine
+        assert self._units(client)[0]["rows"][0][0] == {"by": "user"}
+
+    @pytest.mark.parametrize("cellar", [
+        None, "not json", "{}", '[1, {"name": "x"}, {"name": "x", "rows": [5]}]',
+        '[{"name": "x", "rows": [[{"wine": [1]}]]}]', '[{"name": "x", "rows": []}]',
+    ])
+    def test_old_or_damaged_map_does_not_block_the_wines(self, client, db, cellar):
+        self._add(client, "Barolo")
+        payload = self._repack(client.get("/export").data, cellar=cellar)
+        self._wipe(db)
+        _, result = self._import(client, payload)
+        assert result["ok"] and result["inserted"] == 1 and self._units(client) == []
+
+    def test_photo_name_cannot_leave_the_upload_folder(self, client, db):
+        self._add(client, "Barolo")
+        payload = self._repack(client.get("/export").data, cellar=json.dumps(
+            [{"name": "x", "photo": "../wine.db", "rows": [[None]]}]))
+        self._import(client, payload)
+        assert self._units(client)[0]["photo"] is None
+
+
 # ── Auth: readonly user blocked ───────────────────────────────────────────────
 
 class TestImportAuth:
