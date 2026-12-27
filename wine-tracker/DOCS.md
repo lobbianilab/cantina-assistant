@@ -30,6 +30,7 @@ edit or delete wines straight from the chat.
 - **Up to 8 photos per wine** - front label, back label, full bottle (with a bottle-shaped crop) or generic, with a cover of your choice
 - **AI wine label recognition** fills in all fields, including maturity phases, taste profile and food pairings (Anthropic, OpenAI, OpenRouter, Ollama, MiniMax, Mistral)
 - **Front and back label in one scan** - on a phone the scan takes the front label, then the back label (can be skipped), with a live camera in the page over HTTPS; it reads lot code and disgorgement date, shows the bottling date when the lot code carries one, turns photos upright and only fills in a vintage that is printed on the bottle
+- **Optional web search for grape varieties** - with OpenRouter, Settings > AI can switch on a web search that fills in the grape varieties when the label does not name them (about 0.1 cent per search)
 - **AI sommelier on its own page with full cellar CRUD** - chats and the wines in stock in a sidebar; ask about your cellar, upload label photos, and add, edit or delete wines from the conversation, each change shown as a card you confirm before it is saved; sessions persist
 - **Transparent AI context** - Settings > Sommelier shows the full text sent to the AI provider and lets you edit the instructions that shape the answers and choose which wine details are included
 - **Vivino wine search** - search the full catalogue by name (same index as Vivino's own search bar), see ratings and region, and import directly; a digits-only query loads that exact wine by its Vivino ID

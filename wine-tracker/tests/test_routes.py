@@ -1787,7 +1787,7 @@ class TestSettingsInfoTips:
     HINT_KEYS = [
         "settings_chat_instructions_hint", "settings_chat_wine_fields_hint", "settings_chat_context_hint",
         "settings_ai_chat_model_hint", "settings_ai_scan_model_hint", "ai_backfill_hint", "data_export_hint",
-        "data_import_hint", "settings_origin_map_hint",
+        "data_import_hint", "settings_origin_map_hint", "settings_ai_web_search_hint",
     ]
 
     @patch("app.load_options")

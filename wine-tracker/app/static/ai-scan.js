@@ -11,7 +11,7 @@
  * Expects _wine_edit_modal.html (populateFormFromAi) and wine-modal.js (setAiPhotos).
  */
 
-/* global T, INGRESS, populateFormFromAi, setAiPhotos */
+/* global T, INGRESS, appToast, populateFormFromAi, setAiPhotos */
 
 var SCAN_CAMERA_PREF = 'scanCamera';   // localStorage: 'system' keeps to the device camera
 var SCAN_STILL_TIMEOUT = 2500;         // ms to wait for a full-resolution still
@@ -222,6 +222,7 @@ function scanAnalyze() {
     if (data.images) setAiPhotos(data.images);
     if (data.ok) {
       populateFormFromAi(data.fields);
+      if (data.web_filled && data.web_filled.length) appToast(T.ai_web_filled);
     } else {
       scanShow('aiError', true);
     }

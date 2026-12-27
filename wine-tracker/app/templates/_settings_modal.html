@@ -295,6 +295,16 @@
               </div>
             </div>
           </div>
+          {# Only shown for OpenRouter, see aiSettingsProviderChanged() #}
+          <div class="settings-row settings-row--toggle" id="aiWebSearchRow">
+            <div class="settings-row-label">{{ t.settings_ai_web_search }}{{ info_tip(t.settings_ai_web_search_hint) }}</div>
+            <div class="settings-row-control">
+              <label class="toggle-switch">
+                <input type="checkbox" id="aiWebSearchToggle">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
         </div>
 
         <div class="settings-row">

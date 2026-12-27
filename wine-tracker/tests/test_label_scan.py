@@ -427,3 +427,101 @@ class TestScanTexts:
         for marker in ('id="scanVideo"', 'id="scanFileInput"', 'onclick="scanSkipBack()"',
                        'static/ai-scan.js', 'id="wine_lot_code"', 'id="wine_disgorgement"', 'id="lotHint"'):
             assert marker in html, marker
+
+
+# ── Web search for the grape varieties ────────────────────────────────────────
+
+class TestWebSearch:
+    OPENROUTER = {"ai_provider": "openrouter", "openrouter_api_key": "k", "ai_web_search": "on"}
+
+    @pytest.fixture
+    def web(self):
+        """OpenRouter with web search on; `web.scan` and `web.found` are the two AI answers."""
+        with patch("app.load_options", return_value={**wine_app.HA_OPTIONS, **self.OPENROUTER}) as opts, \
+                patch("app._call_ai_single") as single, patch("app._call_ai") as lookup:
+            single.side_effect = lambda *a, **k: json.dumps(lookup.scan)
+            lookup.side_effect = lambda *a, **k: json.dumps(lookup.found)
+            lookup.scan = {"name": "il Grigio", "producer": "Collavini", "wine_type": "Schaumwein", "grape": None}
+            lookup.found = {"grape": "Chardonnay, Pinot Grigio", "found": True}
+            lookup.opts = opts
+            yield lookup
+
+    def test_missing_grape_is_looked_up(self, client, web):
+        _, data = scan(client)
+        assert data["fields"]["grape"] == "Chardonnay, Pinot Grigio"
+        assert data["web_filled"] == ["grape"]
+        assert web.call_count == 1
+        assert web.call_args.kwargs["web"] is True and web.call_args.kwargs["fast"] is True
+        prompt = web.call_args.args[1][0]["content"]
+        assert "il Grigio, Collavini, sparkling wine" in prompt
+
+    def test_grape_on_the_label_needs_no_search(self, client, web):
+        web.scan = {"name": "Barolo", "grape": "Nebbiolo"}
+        _, data = scan(client)
+        assert data["fields"]["grape"] == "Nebbiolo" and data["web_filled"] == []
+        assert web.call_count == 0
+
+    def test_no_search_without_a_name(self, client, web):
+        web.scan = {"name": "", "grape": None}
+        scan(client)
+        assert web.call_count == 0
+
+    @pytest.mark.parametrize("found", [
+        {"grape": "Glera", "found": False},       # a guess, not a search result
+        {"grape": None, "found": True}, {"grape": "  ", "found": True}, {"grape": ["Glera"], "found": True},
+        ["Glera"], "no json",
+    ])
+    def test_unconfirmed_answers_are_dropped(self, client, web, found):
+        web.found = found
+        resp, data = scan(client)
+        assert resp.status_code == 200 and data["ok"] is True
+        assert data["fields"]["grape"] is None and data["web_filled"] == []
+
+    def test_failed_search_does_not_fail_the_scan(self, client, web):
+        web.side_effect = RuntimeError("search down")
+        resp, data = scan(client)
+        assert resp.status_code == 200 and data["ok"] is True and data["web_filled"] == []
+
+    def test_off_by_default(self, client, web):
+        web.opts.return_value = {**wine_app.HA_OPTIONS, **self.OPENROUTER, "ai_web_search": ""}
+        _, data = scan(client)
+        assert web.call_count == 0 and data["web_filled"] == []
+
+    def test_only_with_openrouter(self, client, web):
+        web.opts.return_value = {**wine_app.HA_OPTIONS, "ai_provider": "openai", "openai_api_key": "k",
+                                 "ai_web_search": "on"}
+        scan(client)
+        assert web.call_count == 0
+
+    def test_reload_via_ai_looks_it_up_too(self, client, web):
+        data = client.post("/api/reanalyze-wine", json={"wine_context": {"name": "il Grigio"}}).get_json()
+        assert data["fields"]["grape"] == "Chardonnay, Pinot Grigio"
+
+    def test_request_carries_the_search_plugin(self):
+        client = MagicMock()
+        client.chat.completions.create.return_value.choices = [MagicMock(message=MagicMock(content="{}"))]
+        with patch("openai.OpenAI", return_value=client):
+            wine_app._call_ai("openrouter", [{"role": "user", "content": "q"}], None,
+                              {"openrouter_api_key": "k"}, fast=True, web=True)
+            body = client.chat.completions.create.call_args.kwargs["extra_body"]
+            wine_app._call_ai("openai", [{"role": "user", "content": "q"}], None,
+                              {"openai_api_key": "k"}, fast=True, web=True)
+            other = client.chat.completions.create.call_args.kwargs
+        assert body["plugins"] == [{"id": "web", "engine": "parallel", "mode": "fast", "max_results": 3}]
+        assert body["reasoning"] == {"effort": "low"}
+        assert "extra_body" not in other
+
+    def test_setting_is_saved_and_cleared(self, client):
+        assert client.get("/api/ai-settings").get_json()["settings"]["ai_web_search"] == ""
+        client.post("/api/ai-settings", json={"ai_provider": "openrouter", "ai_web_search": "on"})
+        assert client.get("/api/ai-settings").get_json()["settings"]["ai_web_search"] == "on"
+        assert wine_app.web_search_enabled(wine_app.load_options()) is True
+        client.post("/api/ai-settings", json={"ai_web_search": ""})
+        assert client.get("/api/ai-settings").get_json()["settings"]["ai_web_search"] == ""
+
+    def test_texts_and_toggle(self, client):
+        from translations import TRANSLATIONS
+        for lang, texts in TRANSLATIONS.items():
+            for key in ("settings_ai_web_search", "settings_ai_web_search_hint", "ai_web_filled"):
+                assert texts.get(key), f"{lang}: {key}"
+        assert 'id="aiWebSearchToggle"' in client.get("/").get_data(as_text=True)
