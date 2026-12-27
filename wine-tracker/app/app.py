@@ -329,14 +329,17 @@ def _ssl_verify():
 
 
 APP_VERSION = "1.11.0-cantina.1"
+AUTHOR_URL = "https://github.com/lobbianilab"
 
 HA_OPTIONS = load_options()
 
 # Persist data in /share so it survives app restarts/updates
 # If /share does not exist (local development), use ./data instead
-# DATA_DIR ENV override enables standalone Docker deployment
+# DATA_DIR ENV override enables standalone Docker deployment. It does not work as an
+# add-on: the Home Assistant base image hides the container environment from the app.
+# So the default must never be /share/wine-tracker, the data of the original add-on.
 DATA_DIR = os.environ.get("DATA_DIR",
-    "/share/wine-tracker" if os.path.isdir("/share")
+    "/share/cantina-assistant" if os.path.isdir("/share")
     else os.path.join(os.path.dirname(__file__), "data"))
 UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
 IMPORT_TMP_DIR = os.path.join(DATA_DIR, "import_tmp")
@@ -505,6 +508,7 @@ def inject_globals():
         "auth_user": session.get("user") if AUTH_ENABLED else None,
         "auth_readonly": session.get("role") == "readonly" if AUTH_ENABLED else False,
         "app_version": APP_VERSION,
+        "author_url": AUTHOR_URL,
         "wine_types": WINE_TYPES,
         "photo_kinds": COVER_PRECEDENCE,
         "max_photos": MAX_IMAGES,

@@ -364,38 +364,26 @@
         <div class="settings-row">
           <div class="settings-row-label">{{ t.about_version }}</div>
           <div class="settings-row-control" style="font-size: .85rem; color: var(--muted);">
-            v{{ app_version }}
+            Cantina Assistant v{{ app_version }}
           </div>
         </div>
         <div class="settings-row">
-          <div class="settings-row-label">{{ t.about_github }}</div>
+          <div class="settings-row-label">{{ t.about_author }}</div>
           <div class="settings-row-control">
-            <a href="https://github.com/xenofex7/ha-wine-tracker" target="_blank" rel="noopener" class="settings-link">
-              <i class="lucide lucide-github"></i> xenofex7/ha-wine-tracker
-            </a>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-row-label">{{ t.about_changelog }}</div>
-          <div class="settings-row-control">
-            <a href="https://github.com/xenofex7/ha-wine-tracker/blob/main/CHANGELOG.md" target="_blank" rel="noopener" class="settings-link">
-              <i class="lucide lucide-file-text"></i> CHANGELOG.md
-            </a>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-row-label">{{ t.about_community }}</div>
-          <div class="settings-row-control">
-            <a href="https://community.home-assistant.io/t/wine-tracker-home-assistant-app-add-on/989021" target="_blank" rel="noopener" class="settings-link">
-              <i class="lucide lucide-messages-square"></i> Home Assistant Community
+            <a href="{{ author_url }}" target="_blank" rel="noopener" class="settings-link">
+              <i class="lucide lucide-github"></i> Lobbiani LAB
             </a>
           </div>
         </div>
         <div class="settings-row">
           <div class="settings-row-label">{{ t.about_license }}</div>
+          <div class="settings-row-control" style="font-size: .85rem; color: var(--muted);">MIT</div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-row-label">{{ t.about_based_on }}</div>
           <div class="settings-row-control">
-            <a href="https://github.com/xenofex7/ha-wine-tracker/blob/main/LICENSE" target="_blank" rel="noopener" class="settings-link">
-              <i class="lucide lucide-scale"></i> MIT
+            <a href="https://github.com/xenofex7/ha-wine-tracker" target="_blank" rel="noopener" class="settings-link">
+              <i class="lucide lucide-github"></i> Wine Tracker (xenofex7)
             </a>
           </div>
         </div>

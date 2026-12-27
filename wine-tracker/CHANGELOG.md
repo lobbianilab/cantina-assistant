@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.11.0-cantina.1
+
+First version of Cantina Assistant, a project of its own based on [Wine Tracker](https://github.com/xenofex7/ha-wine-tracker) 1.11.0 by xenofex7.
+
+- **Cellar map** - shelves, wine fridges and crates as rows of places, built from photos of the cellar with AI and included in the backup.
+- **Front and back label scan** - reads both labels in one request, including lot code and disgorgement date; optional web search for the grape varieties.
+- **Several photos per wine** - front, back, full bottle or generic, with a cover of your choice.
+- **Linked vintages** - vintages of the same wine know each other and can be grouped in the cellar views.
+- **Origin map** - Europe and single countries by wine region, next to the globe.
+- **Compact grid tiles** - quantity as "x 1" and a two-digit vintage.
+- **Import** - vintages of the same wine are no longer taken for duplicates.
+
 ## 1.11.0
 
 - **Out-of-stock wines stay visible** - wines that drop to zero bottles no longer vanish from the cellar. They now show an "Empty" ribbon, and a new persistent "Show empty bottles" toggle in Settings remembers your choice across sessions (the existing quick-toggle in the filter bar still works as a temporary shortcut). Thanks @rogercrocha for the contribution.

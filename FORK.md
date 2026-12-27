@@ -22,14 +22,8 @@ Fork di [ha-wine-tracker](https://github.com/xenofex7/ha-wine-tracker) di xenofe
 
 Le funzioni da proporre all'originale partono da un branch su `upstream/main`, non da `main`, che contiene il nome del fork.
 
-## Stato: solo locale (deciso il 24 dicembre 2026)
+## Stato: progetto a parte, privato (deciso il 27 dicembre 2026)
 
-Questo fork non è su GitHub. Se il progetto originale va avanti e accetta le PR, potrebbe non servire.
+Cantina Assistant è un progetto nuovo, nato da Wine Tracker e per ora non pubblicato. L'app rimanda solo al profilo GitHub dell'autore, https://github.com/lobbianilab (`AUTHOR_URL` in `wine-tracker/app/app.py`, più `wine-tracker/config.yaml` e `repository.yaml`): nessun file deve contenere l'indirizzo del repository privato. `LICENSE` conserva il copyright di xenofex7, come chiede la licenza MIT.
 
-Se si decide di mantenerlo:
-
-1. Fare il fork vero su GitHub dal repository ufficiale.
-2. Unire questo `main` in quello del nuovo fork. La storia è in comune, quindi è un merge normale.
-3. Aggiornare `url` in `repository.yaml` e `wine-tracker/config.yaml`.
-
-Attenzione: GitHub ammette un solo fork dello stesso progetto per account, e `lobbianilab/ha-wine-tracker` esiste già perché ospita le PR 45 e 46. Si può riusare quello, rinominandolo, oppure farne uno sotto un'organizzazione. Non cancellarlo finché le PR sono aperte.
+Su GitHub resta solo `lobbianilab/ha-wine-tracker`, che ospita le PR 45 e 46: non cancellarlo finché sono aperte.

@@ -2305,3 +2305,14 @@ class TestDeleteUndo:
         client.post(f"/api/wine/{wine_id}/restore", headers=self.XHR)
         resp = client.post(f"/api/wine/{wine_id}/restore", headers=self.XHR)
         assert resp.status_code == 404
+
+
+class TestAboutTab:
+    def test_links_lead_to_the_author_and_credit_the_original(self, client):
+        import app as wine_app
+        html = client.get("/").data.decode()
+        about = html[html.index('data-settings-tab="about"'):]
+        about = about[:about.index("settings-footer") if "settings-footer" in about else 6000]
+        assert f'href="{wine_app.AUTHOR_URL}"' in about
+        assert 'href="https://github.com/xenofex7/ha-wine-tracker"' in about
+        assert "community.home-assistant.io" not in about

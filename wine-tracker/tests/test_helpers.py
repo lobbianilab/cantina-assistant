@@ -722,3 +722,13 @@ class TestCallAiDispatch:
     def test_unknown_provider_raises(self):
         with pytest.raises(ValueError):
             wine_app._call_ai("nope", [{"role": "user", "content": "hi"}], None, {})
+
+
+# ── Data folder ───────────────────────────────────────────────────────────────
+
+def test_default_data_folder_is_not_the_one_of_the_original_add_on():
+    """The original Wine Tracker may run on the same Home Assistant."""
+    with open(wine_app.__file__, encoding="utf-8") as f:
+        source = f.read()
+    assert '"/share/cantina-assistant" if os.path.isdir("/share")' in source
+    assert '"/share/wine-tracker" if' not in source
