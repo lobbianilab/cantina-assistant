@@ -53,12 +53,12 @@ function openCellarScan(unitId) {
   }
   _scan = { photos: [], unitId: unitId || null, busy: false };
   document.getElementById('scanModalTitle').textContent = unitId ? T.cellar_unit_rescan : T.camera_scan_cellar;
-  document.getElementById('scanHint').hidden = !!unitId;      // the hint is about several photos
+  document.getElementById('cellarScanHint').hidden = !!unitId;      // the hint is about several photos
   _renderScanPhotos();
   _setScanBusy(false);
   openModal('scanModal');
   // Straight to the camera or the gallery: this still runs inside the tap.
-  document.getElementById('scanFileInput').click();
+  document.getElementById('cellarScanFileInput').click();
 }
 
 function closeCellarScan() {
@@ -105,7 +105,7 @@ function _renderScanPhotos() {
   if (_scan.photos.length < _scanLimit()) {
     html += '<button type="button" class="scan-photo-add" aria-label="' + escapeHtml(T.cellar_scan_btn) + '"'
           + ' title="' + escapeHtml(T.cellar_scan_btn) + '"'
-          + ' onclick="document.getElementById(\'scanFileInput\').click()"><i class="lucide lucide-camera"></i></button>';
+          + ' onclick="document.getElementById(\'cellarScanFileInput\').click()"><i class="lucide lucide-camera"></i></button>';
   }
   document.getElementById('scanPhotos').innerHTML = html;
   document.getElementById('scanStartBtn').disabled = _scan.busy || !_scan.photos.length;

@@ -34,7 +34,7 @@
       <button type="button" class="modal-close icon-btn" aria-label="{{ t.btn_close }}" onclick="closeCellarScan()">&times;</button>
     </div>
     <div class="modal-body">
-      <p class="scan-hint" id="scanHint">{{ t.cellar_scan_hint | replace('{n}', max_scan_photos) }}</p>
+      <p class="scan-hint" id="cellarScanHint">{{ t.cellar_scan_hint | replace('{n}', max_scan_photos) }}</p>
       <div class="scan-photos" id="scanPhotos"></div>
       <div class="scan-status" id="scanStatus" role="status" hidden>
         <div class="ai-spinner"></div><span>{{ t.cellar_scan_busy }}</span>
@@ -46,7 +46,7 @@
     </div>
   </div>
 </div>
-<input type="file" id="scanFileInput" accept="image/*" multiple hidden onchange="addScanPhotos(this)">
+<input type="file" id="cellarScanFileInput" accept="image/*" multiple hidden onchange="addScanPhotos(this)">
 <script>
 window.CAMERA = { ai: {{ ai_enabled | tojson }}, maxPhotos: {{ max_scan_photos }} };
 </script>

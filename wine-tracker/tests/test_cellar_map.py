@@ -4,6 +4,7 @@ Tests for the cellar map: the data rules in cellar_map.py and the /cellar routes
 import io
 import json
 import os
+import re
 from unittest.mock import patch
 
 import pytest
@@ -313,3 +314,11 @@ class TestCellarRoutes:
         assert wine_app.scan_opts({**opts, "scan_model": ""})["openrouter_model"] == "a/label"
         client.post("/api/ai-settings", json={"scan_model": "x/y"})
         assert client.get("/api/ai-settings").get_json()["settings"]["scan_model"] == "x/y"
+
+    def test_wine_list_has_no_duplicate_ids(self, client, monkeypatch):
+        """The cellar scan and the label scan share one page: clashing ids mix them up."""
+        _enable_ai(monkeypatch)
+        page = client.get("/").get_data(as_text=True)
+        static_ids = re.findall(r'<[a-z]+\b[^<>]*\sid="([\w-]+)"', re.sub(r"<script\b.*?</script>", "", page, flags=re.S))
+        assert "scanFileInput" in static_ids and "cellarScanFileInput" in static_ids
+        assert sorted(i for i in set(static_ids) if static_ids.count(i) > 1) == []
