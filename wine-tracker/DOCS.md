@@ -16,6 +16,26 @@ It is based on [Wine Tracker](https://github.com/xenofex7/ha-wine-tracker) by
 xenofex7 and can be installed next to it: the two add-ons keep their data
 apart.
 
+## Screenshots
+
+The wines in the screenshots are invented sample data with drawn bottles.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/lobbianilab/cantina-assistant/main/assets/270101_cellar_screen.jpg" alt="Cellar overview with wine cards" width="800">
+</p>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/lobbianilab/cantina-assistant/main/assets/270101_wine_details_screen.jpg" alt="Wine details with linked vintages, lot code, bottling date and place on the cellar map" width="800">
+</p>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/lobbianilab/cantina-assistant/main/assets/270101_cellar_map_screen.jpg" alt="Cellar map with a rack and the wines in it" width="800">
+</p>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/lobbianilab/cantina-assistant/main/assets/270101_origin_map_screen.jpg" alt="Map of Europe with the wine regions the bottles come from" width="800">
+</p>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/lobbianilab/cantina-assistant/main/assets/270101_label_scan_screen.jpg" alt="Label scan on a phone asking for the back label, with a button to skip it" width="320">
+</p>
+
 ## Features
 
 - **Wine cards** with photo, vintage, type, region, grape variety, rating and notes
