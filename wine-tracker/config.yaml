@@ -2,7 +2,7 @@ name: "Cantina Assistant"
 description: "Track and manage your wine cellar"
 version: "1.11.0-cantina.1"
 slug: "cantina_assistant"
-url: "https://github.com/lobbianilab"
+url: "https://github.com/lobbianilab/cantina-assistant"
 init: false
 arch:
   - aarch64

@@ -1,5 +1,5 @@
 """
-Export / Import for Wine Tracker.
+Export / Import for Cantina Assistant.
 
 Export format: a ZIP archive containing
     manifest.json   - schema version, timestamp, counts
@@ -103,7 +103,7 @@ def _build_readme(manifest: dict) -> str:
     schema_version = manifest.get("schema_version", SCHEMA_VERSION)
 
     return f"""\
-# Wine Tracker Export
+# Cantina Assistant Export
 
 **Exported:** {exported_at}
 **App version:** {app_version}
@@ -188,7 +188,7 @@ def _build_readme(manifest: dict) -> str:
 
 ## How to re-import
 
-Open the Wine Tracker app → **Settings → Import** and upload this ZIP file.
+Open the Cantina Assistant app → **Settings → Import** and upload this ZIP file.
 You will see a preview of all wines and can choose to skip or overwrite duplicates.
 Duplicates have the same `year` and either the same `vivino_id` or the same `name`.
 A wine without a year only matches another wine without a year.

@@ -1,28 +1,20 @@
-# Home Assistant App: Wine Tracker
+# Home Assistant App: Cantina Assistant
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/xenofex7/ha-wine-tracker/main/logo.png" alt="Wine Tracker logo" width="128">
+  <img src="https://raw.githubusercontent.com/lobbianilab/cantina-assistant/main/logo.png" alt="Cantina Assistant logo" width="128">
 </p>
 
 ![version][version-badge]
 
-Wine Tracker manages your wine cellar from label photo to tasting note,
-directly in your Home Assistant sidebar. Snap a photo and let AI fill in the
-details, search Vivino for ratings and prices, and ask the AI sommelier to add,
-edit or delete wines straight from the chat.
+Cantina Assistant manages your wine cellar from label photo to tasting note,
+directly in your Home Assistant sidebar. Photograph the front and the back
+label and let AI fill in the details, search Vivino for ratings and prices, map
+your shelves from photos of the cellar, and ask the AI sommelier to add, edit
+or delete wines straight from the chat.
 
-## Screenshots
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/xenofex7/ha-wine-tracker/main/assets/261018_main_screen.png" alt="Cellar overview" width="800">
-</p>
-<p align="center">
-  <img src="https://raw.githubusercontent.com/xenofex7/ha-wine-tracker/main/assets/261018_statistics_screen.png" alt="Statistics with globe and charts" width="800">
-</p>
-<p align="center">
-  <img src="https://raw.githubusercontent.com/xenofex7/ha-wine-tracker/main/assets/261018_add_wine_screen.png" alt="Add a wine via AI, Vivino or manually" width="800">
-  <img src="https://raw.githubusercontent.com/xenofex7/ha-wine-tracker/main/assets/261018_wine_edit_screen.png" alt="Edit wine details" width="800">
-</p>
+It is based on [Wine Tracker](https://github.com/xenofex7/ha-wine-tracker) by
+xenofex7 and can be installed next to it: the two add-ons keep their data
+apart.
 
 ## Features
 
@@ -36,6 +28,8 @@ edit or delete wines straight from the chat.
 - **Vivino wine search** - search the full catalogue by name (same index as Vivino's own search bar), see ratings and region, and import directly; a digits-only query loads that exact wine by its Vivino ID
 - **Vivino ID management** - view, edit and test Vivino wine links in the edit modal
 - **Reload missing data** - re-analyze wines with incomplete fields via AI or Vivino; with a Vivino ID set, exactly that wine is loaded and the ID is never overwritten
+- **Cellar map** - shelves, wine fridges and crates as rows of places, built from 1-4 photos of the cellar with one AI request; bottles with a readable label are linked to their wine, the others are completed with a tap
+- **Linked vintages** - vintages of the same wine know each other, are shown in the wine details and can be grouped in the cellar views
 - **Star rating** (1-5), quick `+`/`-` quantity buttons and wine duplication
 - **Bottle format** from Piccolo (0.1875 l) to Nebuchadnezzar (15 l), auto-detected by AI
 - **Cellar view modes** - Cards, List, Grid and a sortable Table view with responsive columns
@@ -48,7 +42,7 @@ edit or delete wines straight from the chat.
 - **Drink window** (from/until year) with AI estimation
 - **Purchase price** with configurable currency
 - **Autocomplete** for region, grape variety, purchase source and storage location
-- **Interactive 3D globe** showing your wine regions
+- **Origin maps** - an interactive 3D globe, a map of Europe or a single country by wine region
 - **Statistics** for the bottles in stock - drinking status with an "open first" list, drink window chart, stock history with monthly ins and outs and a supply forecast, types and regions, value overview and wines with missing details
 - **Backup and restore** - export the whole cellar as a ZIP (JSON + CSV + images) and import it back with a duplicate preview
 - **7 themes** with dark and light mode
@@ -77,7 +71,8 @@ Currency and language are set on the Home Assistant add-on configuration page.
 ### AI Provider (optional)
 
 Pick one AI provider and configure its API key and model. The AI is used for
-label recognition, maturity/taste/food enrichment and the sommelier chat.
+label recognition, the cellar map from photos, maturity/taste/food enrichment and
+the sommelier chat.
 
 | Option | Default | Description |
 |--------|---------|-------------|
@@ -106,17 +101,18 @@ label recognition, maturity/taste/food enrichment and the sommelier chat.
 
 Home Assistant only shows add-on ingress panels to users with admin rights.
 This is enforced by Home Assistant itself and cannot be changed by the add-on.
-If other household members should use Wine Tracker, run it in
-[standalone Docker mode](https://github.com/xenofex7/ha-wine-tracker#docker-standalone)
+If other household members should use Cantina Assistant, run it in
+[standalone Docker mode](https://github.com/lobbianilab/cantina-assistant#docker-standalone)
 with per-user logins, including view-only (readonly) accounts.
 
 ## Data Persistence
 
-All data (SQLite database + photos) is stored under `/share/wine-tracker/` -
-preserved across add-on updates, restarts and Home Assistant updates.
+All data (SQLite database + photos) is stored under `/share/cantina-assistant/` -
+preserved across add-on updates, restarts and Home Assistant updates. The folder
+of an installed Wine Tracker, `/share/wine-tracker/`, is never touched.
 
 Back up before updating: **Settings -> Data -> Export backup** writes a ZIP
-with the database, a CSV and all images, which **Settings -> Data -> Import**
+with the database, a CSV, the cellar map and all images, which **Settings -> Data -> Import**
 reads back with a duplicate preview.
 
 ## Home Assistant Sensor (Optional)
@@ -125,7 +121,7 @@ reads back with a duplicate preview.
 sensor:
   - platform: rest
     name: "Wine Stock"
-    resource: "http://localhost:5050/api/summary"
+    resource: "http://localhost:5052/api/summary"
     value_template: "{{ value_json.total_bottles }}"
     unit_of_measurement: "bottles"
     json_attributes:
@@ -133,14 +129,9 @@ sensor:
     scan_interval: 3600
 ```
 
-## Roadmap
-
-Planned features are tracked in
-[ROADMAP.md](https://github.com/xenofex7/ha-wine-tracker/blob/main/ROADMAP.md).
-
 ## Documentation
 
 See the full documentation on
-[GitHub](https://github.com/xenofex7/ha-wine-tracker).
+[GitHub](https://github.com/lobbianilab/cantina-assistant).
 
-[version-badge]: https://img.shields.io/badge/version-v1.11.0-blue.svg
+[version-badge]: https://img.shields.io/badge/version-v1.11.0--cantina.1-blue.svg

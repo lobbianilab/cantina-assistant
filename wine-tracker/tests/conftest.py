@@ -1,5 +1,5 @@
 """
-Shared pytest fixtures for Wine Tracker tests.
+Shared pytest fixtures for Cantina Assistant tests.
 
 Provides a Flask test client with an in-memory SQLite database,
 isolated from production data.

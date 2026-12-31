@@ -5,5 +5,4 @@ wine-tracker/tests/
 **/.pytest_cache/
 **/.claude/
 **/.DS_Store
-docs/
 assets/

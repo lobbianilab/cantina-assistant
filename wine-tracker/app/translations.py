@@ -1,4 +1,4 @@
-# ── Wine Tracker - Translations ────────────────────────────────────────────────
+# ── Cantina Assistant - Translations ────────────────────────────────────────────────
 # Flat key-value dict per language.  Access via TRANSLATIONS["en"]["key"].
 # Wine types use keys like wine_type_Rotwein so the DB value maps directly.
 

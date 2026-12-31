@@ -1,10 +1,11 @@
+# Run from the root of the checkout:
+#   docker compose -f docker/docker-compose.yml up -d --build
 services:
-  wine-tracker:
-    image: ghcr.io/xenofex7/wine-tracker:1.11.0
-    # To build locally instead, comment out 'image' and uncomment:
-    # build:
-    #   context: ..
-    #   dockerfile: docker/Dockerfile
+  cantina-assistant:
+    # No image is published yet: the container is built from the checkout.
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
     ports:
       - "5050:5050"
     volumes:
