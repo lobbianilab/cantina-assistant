@@ -1,11 +1,17 @@
-# Run from the root of the checkout:
-#   docker compose -f docker/docker-compose.yml up -d --build
+# Start with:
+#   docker compose up -d
+# Update with:
+#   docker compose pull && docker compose up -d
 services:
   cantina-assistant:
-    # No image is published yet: the container is built from the checkout.
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
+    # Pin a version instead of "latest" if you prefer to update by hand,
+    # for example ghcr.io/lobbianilab/cantina-assistant:1.11.0-cantina.1
+    image: ghcr.io/lobbianilab/cantina-assistant:latest
+    # To build from a checkout instead, run from its root:
+    #   docker compose -f docker/docker-compose.yml up -d --build
+    # build:
+    #   context: ..
+    #   dockerfile: docker/Dockerfile
     ports:
       - "5050:5050"
     volumes:

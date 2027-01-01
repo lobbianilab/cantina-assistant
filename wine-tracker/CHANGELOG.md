@@ -11,6 +11,7 @@ First version of Cantina Assistant, a project of its own based on [Wine Tracker]
 - **Origin map** - Europe and single countries by wine region, next to the globe.
 - **Compact grid tiles** - quantity as "x 1" and a two-digit vintage.
 - **Import** - vintages of the same wine are no longer taken for duplicates.
+- **Docker image** - published as `ghcr.io/lobbianilab/cantina-assistant` for amd64 and arm64.
 
 ## 1.11.0
 

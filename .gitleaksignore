@@ -1,0 +1,6 @@
+# Findings of the secret scan that are not secrets.
+#
+# Vivino's public search key (Algolia), shipped in Vivino's own website and
+# used by the Vivino lookup. Added by Wine Tracker in December 2026.
+3bd7eae6ea8c2de38f1cebe8045743d3f0c88182:wine-tracker/app/app.py:algolia-api-key:2118
+1893b8313837ecb47a3683349a7bb239bfc884ad:wine-tracker-dev/app/app.py:algolia-api-key:2107

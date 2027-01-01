@@ -220,18 +220,31 @@ import the ZIP in Cantina Assistant.
 
 ### Docker standalone
 
-No container image is published yet, so the container is built from the
-checkout:
+The image is published on the GitHub Container Registry as
+`ghcr.io/lobbianilab/cantina-assistant`, for amd64 and arm64. Each release is
+tagged with its version (for example `1.11.0-cantina.1`); `latest` follows the
+newest release.
+
+Download the compose file and start the container:
 
 ```bash
-git clone https://github.com/lobbianilab/cantina-assistant.git
-cd cantina-assistant
-docker compose -f docker/docker-compose.yml up -d --build
+curl -O https://raw.githubusercontent.com/lobbianilab/cantina-assistant/main/docker/docker-compose.yml
+docker compose up -d
 ```
 
 Cantina Assistant is now running at `http://localhost:5050`. Before you expose
 it beyond your own machine, change `USERS` and `SECRET_KEY` in
-[`docker/docker-compose.yml`](docker/docker-compose.yml).
+[`docker-compose.yml`](docker/docker-compose.yml).
+
+Without Compose, a single command is enough to try it (no login, data in the
+`cantina-data` volume):
+
+```bash
+docker run -d --name cantina-assistant -p 5050:5050 -v cantina-data:/data ghcr.io/lobbianilab/cantina-assistant:latest
+```
+
+To build the image yourself instead, clone the repository and run
+`docker build -f docker/Dockerfile -t cantina-assistant .` from its root.
 
 For every available option, copy [`.env.example`](.env.example) to `.env` and
 reference it with `env_file: .env`.
@@ -244,11 +257,12 @@ the database, the CSV, the cellar map and all images.
 Home Assistant add-on: open **Settings -> Add-ons -> Cantina Assistant** and
 click **Update** when a new version is offered.
 
-Docker standalone: pull the new code and rebuild.
+Docker standalone: pull the new image and restart the container. The data
+stays in the volume.
 
 ```bash
-git pull
-docker compose -f docker/docker-compose.yml up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 ## Configuration
@@ -444,10 +458,10 @@ A change meant for Wine Tracker itself should start from a branch on
 `upstream/main`, not from `main`, which carries this project's name and
 settings.
 
-Pushing a tag `vX.Y.Z` runs the tests and a secret scan and publishes a
-container image to the GitHub Container Registry
-([workflow](.github/workflows/docker-publish.yml)). No release has been tagged
-yet.
+Pushing a tag `vX.Y.Z` runs the tests, a secret scan and an image scan and
+publishes the container image to the GitHub Container Registry as
+`ghcr.io/lobbianilab/cantina-assistant`, tagged with the version and `latest`
+([workflow](.github/workflows/docker-publish.yml)).
 
 ## Troubleshooting
 
