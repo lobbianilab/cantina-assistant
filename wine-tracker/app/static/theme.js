@@ -817,6 +817,15 @@ function _ingressPrefix() {
   return '';
 }
 
+// Something in front of the app (Home Assistant ingress, a reverse proxy) can
+// answer in its place, and not with JSON: report the status, not a parse error.
+function _importResponse(r) {
+  return r.json().then(
+    function(j) { return { ok: r.ok, body: j }; },
+    function() { return { ok: false, body: { error: T.import_error_title + ' (HTTP ' + r.status + ')' } }; }
+  );
+}
+
 function _showImportError(msg) {
   var el = document.getElementById('importError');
   if (!el) { appToast(msg, 'error'); return; }
@@ -846,7 +855,7 @@ function handleImportFile(input) {
       body: fd,
       headers: { 'X-Requested-With': 'XMLHttpRequest' },
     })
-    .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
+    .then(_importResponse)
     .then(function(res) {
       if (!res.ok || !res.body.ok) {
         _showImportError(res.body.error || T.import_error_title);
@@ -913,7 +922,7 @@ function confirmImport() {
     },
     body: JSON.stringify({ token: _importToken, strategy: strategy }),
   })
-    .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
+    .then(_importResponse)
     .then(function(res) {
       if (!res.ok || !res.body.ok) {
         _showImportError(res.body.error || T.import_error_title);

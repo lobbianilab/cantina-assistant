@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0-cantina.2
+
+- **Import of large backups in Home Assistant** - a backup over 16 MB, which a cellar with many photos easily reaches, could not be imported from the Home Assistant sidebar. The add-on now receives uploads as a stream, so that limit of Home Assistant no longer applies.
+- **Clearer import error** - when something in front of the app rejects an upload, the import dialog shows the HTTP status instead of a parsing error.
+
 ## 1.11.0-cantina.1
 
 First version of Cantina Assistant, a project of its own based on [Wine Tracker](https://github.com/xenofex7/ha-wine-tracker) 1.11.0 by xenofex7.

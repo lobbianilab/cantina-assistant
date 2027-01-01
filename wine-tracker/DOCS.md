@@ -154,4 +154,4 @@ sensor:
 See the full documentation on
 [GitHub](https://github.com/lobbianilab/cantina-assistant).
 
-[version-badge]: https://img.shields.io/badge/version-v1.11.0--cantina.1-blue.svg
+[version-badge]: https://img.shields.io/badge/version-v1.11.0--cantina.2-blue.svg

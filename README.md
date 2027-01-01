@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v1.11.0--cantina.1-blue.svg" alt="version">
+  <img src="https://img.shields.io/badge/version-v1.11.0--cantina.2-blue.svg" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="license">
   <img src="https://img.shields.io/badge/Home%20Assistant-Add--on-41BDF5.svg?logo=homeassistant&logoColor=white" alt="home assistant add-on">
   <img src="https://img.shields.io/badge/Docker-standalone-2496ED.svg?logo=docker&logoColor=white" alt="docker">
@@ -222,7 +222,7 @@ import the ZIP in Cantina Assistant.
 
 The image is published on the GitHub Container Registry as
 `ghcr.io/lobbianilab/cantina-assistant`, for amd64 and arm64. Each release is
-tagged with its version (for example `1.11.0-cantina.1`); `latest` follows the
+tagged with its version (for example `1.11.0-cantina.2`); `latest` follows the
 newest release.
 
 Download the compose file and start the container:

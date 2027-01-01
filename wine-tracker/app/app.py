@@ -328,7 +328,7 @@ def _ssl_verify():
         return True
 
 
-APP_VERSION = "1.11.0-cantina.1"
+APP_VERSION = "1.11.0-cantina.2"
 AUTHOR_URL = "https://github.com/lobbianilab/cantina-assistant"
 
 HA_OPTIONS = load_options()

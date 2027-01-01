@@ -596,6 +596,13 @@ class TestAddonConfigSchema:
         assert len(key_lines) == 6
         assert all(l.endswith(": password?") for l in key_lines), key_lines
 
+    def test_ingress_passes_uploads_as_a_stream(self):
+        # Otherwise the Supervisor refuses request bodies over 16 MB,
+        # and a backup with photos is easily larger than that.
+        path = os.path.join(APP_DIR, "..", "config.yaml")
+        with open(path) as f:
+            assert "\ningress_stream: true\n" in f.read()
+
 
 # ── _call_ai() provider dispatch ──────────────────────────────────────────────
 

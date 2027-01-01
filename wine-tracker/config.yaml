@@ -1,6 +1,6 @@
 name: "Cantina Assistant"
 description: "Track and manage your wine cellar"
-version: "1.11.0-cantina.1"
+version: "1.11.0-cantina.2"
 slug: "cantina_assistant"
 url: "https://github.com/lobbianilab/cantina-assistant"
 init: false
@@ -18,6 +18,9 @@ ports_description:
   5050/tcp: "Cantina Assistant Web UI"
 ingress: true
 ingress_port: 5050
+# Uploads reach the app as a stream. Without this the Supervisor reads them
+# into memory first and refuses anything over 16 MB, such as a backup with photos.
+ingress_stream: true
 panel_icon: mdi:bottle-wine
 panel_title: "Cantina Assistant"
 options:

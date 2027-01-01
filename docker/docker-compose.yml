@@ -5,7 +5,7 @@
 services:
   cantina-assistant:
     # Pin a version instead of "latest" if you prefer to update by hand,
-    # for example ghcr.io/lobbianilab/cantina-assistant:1.11.0-cantina.1
+    # for example ghcr.io/lobbianilab/cantina-assistant:1.11.0-cantina.2
     image: ghcr.io/lobbianilab/cantina-assistant:latest
     # To build from a checkout instead, run from its root:
     #   docker compose -f docker/docker-compose.yml up -d --build
