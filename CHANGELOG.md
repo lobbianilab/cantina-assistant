@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0-cantina.3
+
+- **Import in Home Assistant** - importing a backup or a CSV from the Home Assistant sidebar failed, because the request went to Home Assistant itself instead of the add-on.
+
 ## 1.11.0-cantina.2
 
 - **Import of large backups in Home Assistant** - a backup over 16 MB, which a cellar with many photos easily reaches, could not be imported from the Home Assistant sidebar. The add-on now receives uploads as a stream, so that limit of Home Assistant no longer applies.

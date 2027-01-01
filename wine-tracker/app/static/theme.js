@@ -511,8 +511,10 @@ function initSettingsTabs() {
 
 var _aiSettings = null;
 
+// Every page sets INGRESS: the path prefix of the app behind Home Assistant
+// ingress, empty when it is reached directly. Every request must start with it.
 function _apiBase() {
-  return window.INGRESS !== undefined ? window.INGRESS : _ingressPrefix();
+  return window.INGRESS !== undefined ? window.INGRESS : '';
 }
 
 function _aiStatus(msg, kind) {
@@ -810,13 +812,6 @@ function exportBackup() {
 // Remember the token returned by /import/preview so confirmImport() can commit.
 var _importToken = null;
 
-function _ingressPrefix() {
-  // Best-effort: reuse any ingress path already baked into links on the page.
-  var anchor = document.querySelector('a[href*="/export"]');
-  if (anchor) return anchor.getAttribute('href').replace(/\/export$/, '');
-  return '';
-}
-
 // Something in front of the app (Home Assistant ingress, a reverse proxy) can
 // answer in its place, and not with JSON: report the status, not a parse error.
 function _importResponse(r) {
@@ -850,7 +845,7 @@ function handleImportFile(input) {
   _clearImportError();
   openModal('importPreviewModal');
 
-  fetch(_ingressPrefix() + '/import/preview', {
+  fetch(_apiBase() + '/import/preview', {
       method: 'POST',
       body: fd,
       headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -914,7 +909,7 @@ function confirmImport() {
   if (btn) { btn.disabled = true; btn.textContent = '…'; }
   _clearImportError();
 
-  fetch(_ingressPrefix() + '/import/commit', {
+  fetch(_apiBase() + '/import/commit', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -956,7 +951,7 @@ function _collectPrefs() {
 function _schedulePrefSync() {
   clearTimeout(_prefSyncTimer);
   _prefSyncTimer = setTimeout(function() {
-    fetch((window.INGRESS !== undefined ? window.INGRESS : _ingressPrefix()) + '/api/prefs', {
+    fetch(_apiBase() + '/api/prefs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
       body: JSON.stringify(_collectPrefs()),

@@ -43,5 +43,5 @@ xenofex7 and can be installed next to it.
 Data is stored locally under `/share/cantina-assistant/` and preserved across
 updates and restarts.
 
-[version-badge]: https://img.shields.io/badge/version-v1.11.0--cantina.2-blue.svg
+[version-badge]: https://img.shields.io/badge/version-v1.11.0--cantina.3-blue.svg
 [license-badge]: https://img.shields.io/badge/license-MIT-green.svg

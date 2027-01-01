@@ -603,6 +603,21 @@ class TestAddonConfigSchema:
         with open(path) as f:
             assert "\ningress_stream: true\n" in f.read()
 
+    def test_every_request_of_the_pages_starts_with_the_ingress_prefix(self):
+        # Behind Home Assistant a request without the prefix reaches
+        # Home Assistant itself and fails with 404 (the import did).
+        import glob
+        import re
+        files = (glob.glob(os.path.join(APP_DIR, "static", "*.js"))
+                 + glob.glob(os.path.join(APP_DIR, "templates", "*.html")))
+        calls = []
+        for path in files:
+            with open(path, encoding="utf-8") as f:
+                calls += [(os.path.basename(path), c) for c in re.findall(r"\bfetch\(\s*([^,)]{1,40})", f.read())]
+        assert len(calls) > 40
+        allowed = ("INGRESS +", "_apiBase(", "apiBase(", "form.action")
+        assert [c for c in calls if not c[1].startswith(allowed)] == []
+
 
 # ── _call_ai() provider dispatch ──────────────────────────────────────────────
 
